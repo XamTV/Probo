@@ -25,7 +25,7 @@ Ce fichier existe parce que ces décisions n'avaient d'abord vécu que dans une 
 | La décompression défensive de RG-07                                           | 3   | 14/12/2026                  | À faire avant fusion  |
 | La chaîne niveau 1 → réconciliation → niveau 2                                | 4-5 | —                           | À venir               |
 
-**La méthode, à chaque lot** : l'auteur rédige **lui-même** la description de la pull request, et fait une séance d'explication à voix haute, sans assistant, avant la fusion.
+**La méthode, à chaque lot** : l'assistant rédige un brouillon de la description de la pull request ; l'auteur le relit, reprend ce qu'il ne saurait pas expliquer, et ouvre lui-même la pull request. Avant la fusion, l'auteur fait une séance d'explication à voix haute, sans assistant. Révisé le 14/12/2026 : jusque-là, l'auteur rédigeait lui-même la description — voir le journal.
 
 **Une répétition n'est pas la séance.** L'assistant y pose les questions et corrige : elle prépare la séance sans assistant, elle ne la remplace pas. Les deux colonnes restent distinctes pour que le tableau ne déclare pas faite une séance qui n'a pas eu lieu.
 

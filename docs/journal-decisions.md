@@ -1098,6 +1098,8 @@ La colonne est donc ajoutée **au lot 4**, trois lots avant d'être affichée. C
 
 **Conséquences.** La contrepartie est que l'auteur explique et réécrit seul les quatre parties critiques — cloisonnement, authentification, RG-07, chaîne d'analyse. Chaque description de pull request est rédigée par l'auteur, et chaque lot a sa séance d'explication sans assistant avant la fusion ; les lots 1 et 3 sont rattrapés.
 
+> **Renvoi du 14/12/2026.** La description de pull request n'est plus rédigée par l'auteur : l'assistant la rédige, l'auteur la relit et reprend ce qu'il ne saurait pas expliquer. Voir l'entrée du jour. La séance d'explication sans assistant avant la fusion est inchangée.
+
 ### Le règlement européen sur l'IA
 
 **Ce qui a été vérifié**, sur un miroir du texte consolidé et non sur EUR-Lex. L'annexe III, point 3 a), vise les systèmes destinés à déterminer l'admission dans un établissement d'enseignement. L'article 6(3) écarte le haut risque pour une tâche préparatoire ou procédurale étroite, **sauf profilage**, qui le maintient toujours.
@@ -1164,3 +1166,21 @@ La colonne est donc ajoutée **au lot 4**, trois lots avant d'être affichée. C
 
 - La colonne et la case sont retirées des deux écrans du lot 3 et des deux maquettes.
 - `npm run coherence` refuse désormais un identifiant du dossier affiché dans un gabarit du front, hors commentaire, ou dans une valeur de traduction. Le contrôle a échoué sur les deux occurrences du lot 3 avant leur retrait.
+
+---
+
+## 2026-12-14 — L'assistant rédige la description de pull request, l'auteur la reprend
+
+**Contexte.** L'entrée du 11/11/2026 faisait rédiger chaque description de pull request par l'auteur, en contrepartie de l'assistant assumé. Le même jour que la règle « l'assistant écrit, l'auteur comprend » (`CLAUDE.md`, « Garder l'auteur maître de ce qui est écrit »), l'auteur a demandé à l'assistant de rédiger celle du lot 3 : il veut passer son temps à comprendre, pas à écrire.
+
+**Options.** (a) Maintenir la règle : l'auteur écrit. (b) L'assistant rédige un brouillon ; l'auteur le relit, reprend ce qu'il ne saurait pas expliquer, et ouvre la pull request lui-même. (c) L'assistant rédige, et la description part telle quelle.
+
+**Décision.** (b).
+
+**Pourquoi.** Ce que le jury vérifie, ce n'est pas qui a tapé la description, c'est que l'auteur sait défendre ce qu'elle affirme. Cette preuve-là est la séance d'explication sans assistant, qui ne change pas. (a) dépense du temps d'écriture sur un texte qui n'est pas évalué comme tel. (c) produirait exactement ce que la règle du jour refuse : un texte publié que l'auteur n'a pas lu.
+
+**Conséquences.**
+
+- `docs/soutenance/preparation.md` décrit la méthode telle qu'elle est désormais, et l'entrée du 11/11 porte un renvoi daté.
+- Le brouillon s'écrit dans `.commits/`, comme les messages de commit, pour être relu avant publication.
+- Ce qui tient la règle : le hook refuse à l'assistant l'ouverture d'une pull request. C'est l'auteur qui la publie, donc l'auteur qui décide qu'elle est prête. Rien, en revanche, ne vérifie qu'il l'a comprise : c'est le rôle de la séance d'explication.
