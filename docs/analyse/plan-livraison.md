@@ -36,6 +36,8 @@ Fixés le 11/11/2026, pour que la décision de couper ne se prenne pas en févri
 >
 > **US-22 reste ouverte**, scindée le 02/11 : son profil décrit est livré, son document de référence déposé attend la chaîne d'extraction du lot 4. Un critère d'US-02 n'est pas davantage démontrable avant le lot 3, faute de lots d'import à rendre visibles.
 
+> **US-07 reste ouverte après le lot 3** (14/12/2026) : deux de ses critères attendent le lot 4 — la confirmation des indices de regroupement par l'identité lue, et le fichier orphelin présenté à la réconciliation. Elle se ferme par la pull request du lot 4, qui porte `Closes #7`. Le critère d'US-02 en attente devient observable au lot 3, dans la liste des imports d'une campagne.
+
 ## Pourquoi des lots et non une user story à la fois
 
 Vingt-quatre livraisons pour un développeur seul, c'est de la cérémonie : chacune demanderait sa branche, sa fusion et sa vérification pour un gain nul. Les lots regroupent ce qui **se teste ensemble** et ce qui **n'a pas de sens séparément** — on ne livre pas une authentification sans son cloisonnement, ni un niveau 2 sans le référentiel auquel il compare.
@@ -44,15 +46,15 @@ Un lot est donc l'unité de livraison : une branche, une pull request, une fusio
 
 ## Les sept lots
 
-| Lot   | Contenu                                | Périmètre              | User stories                               | Ce qui impose cette place                                                                                                            |
-| ----- | -------------------------------------- | ---------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **1** | Authentification et cloisonnement      | M-01, M-11             | US-01, US-02, US-03                        | Rien n'est testable sans un utilisateur et un établissement. Toute requête ultérieure est filtrée par `institutionId`                |
-| **2** | Campagne et référentiel                | M-02, M-16             | US-04, US-05, US-06, US-22 (profil décrit) | Un lot d'import vise une campagne ; le niveau 2 compare à un référentiel. Les deux doivent exister avant d'importer quoi que ce soit |
-| **3** | Import ZIP                             | M-03                   | US-07                                      | La porte d'entrée unique. RG-07 est assez précise pour être codée et testée sans maquette                                            |
-| **4** | Extraction, niveau 1 et réconciliation | M-04, M-05, M-17       | US-10, US-23, US-22 (document déposé)      | Le cœur du produit. La réconciliation s'intercale entre niveau 1 et niveau 2, elle ne peut pas être repoussée après                  |
-| **5** | Atypiques, niveau 2 et agrégation      | M-06, M-07, M-08, M-18 | US-11, US-12, US-13, US-24                 | RG-01 à RG-06 sont déjà écrites et testées dans `packages/shared` ; il reste à les câbler au pipeline                                |
-| **6** | Écrans de consultation                 | M-09, M-10             | US-14, US-15, US-16                        | Les maquettes sont la spécification. Rien à concevoir, tout à implémenter                                                            |
-| **7** | RGPD et exports                        | M-12, M-13, M-15       | US-17 à US-21                              | Isolables de la chaîne d'analyse. Les exports sont **coupables** si le calendrier dérape ; M-12 ne l'est pas                         |
+| Lot   | Contenu                                | Périmètre              | User stories                                                     | Ce qui impose cette place                                                                                                            |
+| ----- | -------------------------------------- | ---------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **1** | Authentification et cloisonnement      | M-01, M-11             | US-01, US-02, US-03                                              | Rien n'est testable sans un utilisateur et un établissement. Toute requête ultérieure est filtrée par `institutionId`                |
+| **2** | Campagne et référentiel                | M-02, M-16             | US-04, US-05, US-06, US-22 (profil décrit)                       | Un lot d'import vise une campagne ; le niveau 2 compare à un référentiel. Les deux doivent exister avant d'importer quoi que ce soit |
+| **3** | Import ZIP                             | M-03                   | US-07                                                            | La porte d'entrée unique. RG-07 est assez précise pour être codée et testée sans maquette                                            |
+| **4** | Extraction, niveau 1 et réconciliation | M-04, M-05, M-17       | US-10, US-23, US-22 (document déposé), US-07 (critères restants) | Le cœur du produit. La réconciliation s'intercale entre niveau 1 et niveau 2, elle ne peut pas être repoussée après                  |
+| **5** | Atypiques, niveau 2 et agrégation      | M-06, M-07, M-08, M-18 | US-11, US-12, US-13, US-24                                       | RG-01 à RG-06 sont déjà écrites et testées dans `packages/shared` ; il reste à les câbler au pipeline                                |
+| **6** | Écrans de consultation                 | M-09, M-10             | US-14, US-15, US-16                                              | Les maquettes sont la spécification. Rien à concevoir, tout à implémenter                                                            |
+| **7** | RGPD et exports                        | M-12, M-13, M-15       | US-17 à US-21                                                    | Isolables de la chaîne d'analyse. Les exports sont **coupables** si le calendrier dérape ; M-12 ne l'est pas                         |
 
 **US-08 et US-09** ne figurent dans aucun lot : reportées hors périmètre v1 avec M-14, conservées pour la traçabilité de l'arbitrage.
 

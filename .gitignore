@@ -62,3 +62,7 @@ Thumbs.db
 # l'auteur ; le message l'attend ici, à un chemin stable dans le dépôt, et non
 # dans un dossier temporaire propre à une session qui aura disparu demain.
 .commits/
+
+# Archives fabriquées pour les recettes du lot 3 : régénérées par
+# scripts/archives-recette.ts, jamais committées
+/recette-archives/

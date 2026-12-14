@@ -322,6 +322,6 @@ _Périmètre : M-12_
 | User story        | `US-xx`                | ce document                                                                         |
 | Règle de gestion  | `RG-xx`                | [`regles-gestion.md`](regles-gestion.md) et `packages/shared/src/business-rules.ts` |
 | Cas d'utilisation | `CU-xx`                | [`cas-utilisation.md`](cas-utilisation.md)                                          |
-| Recette           | `REC-xx`               | `docs/tests/cahier-de-recettes.md`                                                  |
+| Recette           | `REC-xx`               | [`tests/cahier-de-recettes.md`](../../tests/cahier-de-recettes.md)                  |
 
 Toute entité du futur MCD doit pouvoir se rattacher à au moins une user story de cette liste. C'est la vérification à faire **avant** de dessiner le modèle de données.
