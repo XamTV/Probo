@@ -21,6 +21,12 @@ import { ImportsService } from './imports.service';
  */
 export type BatchView = 'unpacking' | 'unpacked' | 'aborted' | 'failed';
 
+/** How long to wait before listening again to a stream lost mid-unpacking. */
+export const RECONNECT_DELAY_MS = 5_000;
+
+/** Losses in a row after which the screen stops listening again. */
+export const MAX_RECONNECTS = 5;
+
 /**
  * US-07 — one batch, from the moment it is accepted. One screen and not
  * three: a batch moves from one state to the next under the user's eyes, and
@@ -74,6 +80,9 @@ export class ImportBatch {
   );
 
   private stream: Subscription | null = null;
+  private reconnect: ReturnType<typeof setTimeout> | null = null;
+  private losses = 0;
+  private destroyed = false;
 
   constructor() {
     const id = this.route.snapshot.paramMap.get('id');
@@ -81,16 +90,26 @@ export class ImportBatch {
       void this.load(id);
       void this.imports.limits().then((l) => this.limits.set(l));
     }
-    inject(DestroyRef).onDestroy(() => this.stream?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stream?.unsubscribe();
+      if (this.reconnect !== null) clearTimeout(this.reconnect);
+    });
   }
 
   private async load(id: string): Promise<void> {
     const batch = await this.imports.findOne(id);
     this.batch.set(batch);
-    if (!isUnpacking(batch.status)) return;
+    if (isUnpacking(batch.status)) this.listen(id);
+  }
 
+  private listen(id: string): void {
+    if (this.destroyed) return;
     this.stream = this.imports.progress(id).subscribe({
-      next: (event) => this.live.set(event),
+      next: (event) => {
+        this.losses = 0;
+        this.live.set(event);
+      },
       // Over, or lost: either way the stored batch is the truth from here.
       complete: () => void this.settle(id),
       error: () => void this.settle(id),
@@ -98,8 +117,20 @@ export class ImportBatch {
   }
 
   private async settle(id: string): Promise<void> {
-    this.batch.set(await this.imports.findOne(id));
-    this.live.set(null);
+    const batch = await this.imports.findOne(id);
+    this.batch.set(batch);
+    if (!isUnpacking(batch.status)) {
+      this.live.set(null);
+      return;
+    }
+
+    // Lost while the worker is still unpacking — a 502 during a redeploy, say.
+    // EventSource gives up on an HTTP error; the worker does not. Listen again,
+    // a bounded number of times, so that a stream refused for good does not
+    // become the reconnection loop the service closes the stream to avoid.
+    if (this.losses >= MAX_RECONNECTS) return;
+    this.losses += 1;
+    this.reconnect = setTimeout(() => this.listen(id), RECONNECT_DELAY_MS);
   }
 
   protected incident(reason: RejectionReason): boolean {

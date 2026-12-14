@@ -10,10 +10,11 @@ import {
   type IngestionLimitsView,
   LOCALES,
 } from '@probo/shared';
-import { Subject } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
+import type { MockInstance } from 'vitest';
 
 import { SharedTranslocoLoader } from '../i18n/transloco-loader';
-import { ImportBatch } from './import-batch';
+import { ImportBatch, MAX_RECONNECTS, RECONNECT_DELAY_MS } from './import-batch';
 import { ImportsService } from './imports.service';
 
 const MB = 1024 * 1024;
@@ -50,6 +51,7 @@ describe('ImportBatch', () => {
   let fixture: ComponentFixture<ImportBatch>;
   let http: HttpTestingController;
   let stream: Subject<ImportProgressEvent>;
+  let progress: MockInstance<ImportsService['progress']>;
 
   beforeEach(async () => {
     stream = new Subject();
@@ -72,8 +74,10 @@ describe('ImportBatch', () => {
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    vi.spyOn(TestBed.inject(ImportsService), 'progress').mockReturnValue(stream);
+    progress = vi.spyOn(TestBed.inject(ImportsService), 'progress').mockReturnValue(stream);
   });
+
+  afterEach(() => vi.useRealTimers());
 
   async function render(batch: ImportBatchDetail): Promise<HTMLElement> {
     fixture = TestBed.createComponent(ImportBatch);
@@ -136,6 +140,41 @@ describe('ImportBatch', () => {
 
     expect(fixture.componentInstance.view()).toBe('unpacked');
     expect(text(el)).toContain('../../etc/cron.d/tache');
+  });
+
+  it('listens again when the stream is lost while the worker is still unpacking', async () => {
+    const unpacking = { ...BATCH, status: 'UNPACKING' as const, rejectedEntries: [] };
+    const el = await render(unpacking);
+    const second = new Subject<ImportProgressEvent>();
+    progress.mockReturnValue(second);
+    vi.useFakeTimers();
+
+    // A 502 during a redeploy: EventSource gives up, the worker does not.
+    stream.error(new Error('Progress stream closed by the server.'));
+    http.expectOne('/api/imports/b1').flush(unpacking);
+    await vi.advanceTimersByTimeAsync(RECONNECT_DELAY_MS);
+
+    expect(progress).toHaveBeenCalledTimes(2);
+    second.next({ status: 'UNPACKING', entriesSeen: 300, fileCount: 290, rejectedFileCount: 10 });
+    fixture.detectChanges();
+    expect(text(el)).toMatch(/entrées examinées\s*300/);
+  });
+
+  it('stops listening again after a bounded number of losses', async () => {
+    const unpacking = { ...BATCH, status: 'UNPACKING' as const, rejectedEntries: [] };
+    await render(unpacking);
+    progress.mockImplementation(() => throwError(() => new Error('refused')));
+    vi.useFakeTimers();
+
+    stream.error(new Error('refused'));
+    for (let attempt = 0; attempt <= MAX_RECONNECTS; attempt++) {
+      http.expectOne('/api/imports/b1').flush(unpacking);
+      await vi.advanceTimersByTimeAsync(RECONNECT_DELAY_MS);
+    }
+
+    // The first stream, then one per reconnection, and no more.
+    expect(progress).toHaveBeenCalledTimes(1 + MAX_RECONNECTS);
+    http.expectNone('/api/imports/b1');
   });
 
   it('shows the measures of an archive a ceiling stopped (RG-07)', async () => {
