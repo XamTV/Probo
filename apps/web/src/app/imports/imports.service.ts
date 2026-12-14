@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   ARCHIVE_FIELD,
   type ImportBatchDetail,
+  type ImportBatchListItem,
   type ImportBatchView,
   type ImportProgressEvent,
   type IngestionLimitsView,
@@ -26,6 +27,12 @@ export class ImportsService {
 
   limits(): Promise<IngestionLimitsView> {
     return firstValueFrom(this.http.get<IngestionLimitsView>('/api/ingestion-limits'));
+  }
+
+  listForCampaign(campaignId: string): Promise<ImportBatchListItem[]> {
+    return firstValueFrom(
+      this.http.get<ImportBatchListItem[]>(`/api/campaigns/${campaignId}/imports`),
+    );
   }
 
   findOne(id: string): Promise<ImportBatchDetail> {

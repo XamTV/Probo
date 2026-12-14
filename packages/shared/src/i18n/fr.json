@@ -307,7 +307,6 @@
       "extracted": "Extrait avant interruption",
       "ratio": "Rapport constaté",
       "ceiling": "Plafond",
-      "rule": "Règle",
       "whatToDo": "Que faire",
       "steps": {
         "DECOMPRESSION_RATIO": "1. Vérifiez que l'archive ne contient pas de fichier compressé à l'intérieur — une archive dans une archive produit ce rapport.\n2. Recréez l'archive à partir du dossier de candidatures, sans y inclure d'autres dossiers.\n3. Si le problème persiste, découpez le lot en plusieurs archives plus petites.",
@@ -325,6 +324,18 @@
     "failed": {
       "title": "L'import a échoué",
       "detail": "L'archive n'a pas pu être traitée jusqu'au bout, pour une raison qui ne tient pas à son contenu. Déposez-la à nouveau ; si l'échec se répète, signalez-le à votre administrateur."
+    },
+    "list": {
+      "title": "Lots importés",
+      "empty": "Aucun lot n'a été importé dans cette campagne.",
+      "emptyOpen": "Aucun lot importé pour l'instant. Le bouton « Importer un lot » ouvre le dépôt d'archive.",
+      "archive": "Archive",
+      "importedBy": "Importé par",
+      "status": "État",
+      "retained": "Retenus",
+      "refused": "Refusés",
+      "deactivated": "compte désactivé",
+      "archiveRefused": "Archive refusée"
     }
   }
 }

@@ -1147,3 +1147,20 @@ La colonne est donc ajoutée **au lot 4**, trois lots avant d'être affichée. C
 - Le cahier des charges porte la contrainte reformulée, avec un renvoi daté qui cite l'ancienne.
 - Le README et le plan de sécurisation renvoient à cette décision au lieu de la question ouverte.
 - (b) reste la voie de sortie si un établissement client exigeait un jour l'exclusion du Cloud Act.
+
+---
+
+## 2026-12-14 — Aucun identifiant du dossier ne s'affiche à l'utilisateur
+
+**Contexte.** Les maquettes `ImportTermine` et `ImportRefuse` affichaient une colonne « Règle » et une case « Règle RG-07 ». Les écrans du lot 3 les ont recopiées. Relus par l'auteur, ils parlent à une chargée d'admission dans la langue du jury : elle n'a jamais lu les règles de gestion, et « RG-07 » ne lui dit rien. L'auteur pensait la question déjà réglée : elle ne l'était nulle part. Les écrans du lot 2 n'affichaient aucun identifiant, mais aucune règle écrite ne l'exigeait. Leurs maquettes ne les citaient qu'en commentaire, et c'était une habitude.
+
+**Options.** (a) Garder l'identifiant à l'écran, au nom de la traçabilité. (b) Le traduire en une phrase (« règle de sécurité des archives »). (c) Le retirer : le motif du refus dit déjà ce qui s'est passé.
+
+**Décision.** (c). Les identifiants `RG-xx`, `US-xx`, `M-xx` et les autres sont des clés entre le dossier et le code. Ils vivent dans les noms de tests, les commentaires et les documents, jamais dans ce que l'utilisateur lit.
+
+**Pourquoi.** (a) sert le jury et pas l'utilisateur, alors que le jury lit la traçabilité dans les tests et le dossier, où elle est déjà. (b) ajoute une phrase qui n'apprend rien que le motif de refus n'ait déjà dit.
+
+**Conséquences.**
+
+- La colonne et la case sont retirées des deux écrans du lot 3 et des deux maquettes.
+- `npm run coherence` refuse désormais un identifiant du dossier affiché dans un gabarit du front, hors commentaire, ou dans une valeur de traduction. Le contrôle a échoué sur les deux occurrences du lot 3 avant leur retrait.

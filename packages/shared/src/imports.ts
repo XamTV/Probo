@@ -26,6 +26,15 @@ export interface ImportBatchView {
   completedAt: string | null;
 }
 
+/**
+ * A batch in the list of a campaign's imports. Who imported it stays on the
+ * row after their account is deactivated (US-02): the batch is theirs still.
+ */
+export interface ImportBatchListItem extends ImportBatchView {
+  /** Null only if the account itself no longer exists. */
+  importedBy: { name: string; deactivated: boolean } | null;
+}
+
 export interface RejectedEntryView {
   path: string;
   sizeBytes: number | null;

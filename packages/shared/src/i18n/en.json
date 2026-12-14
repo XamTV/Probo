@@ -307,7 +307,6 @@
       "extracted": "Extracted before interruption",
       "ratio": "Observed ratio",
       "ceiling": "Ceiling",
-      "rule": "Rule",
       "whatToDo": "What to do",
       "steps": {
         "DECOMPRESSION_RATIO": "1. Check that the archive contains no compressed file inside it — an archive within an archive produces this ratio.\n2. Rebuild the archive from the applications folder, without any other folder.\n3. If the problem persists, split the batch into several smaller archives.",
@@ -325,6 +324,18 @@
     "failed": {
       "title": "The import failed",
       "detail": "The archive could not be processed to the end, for a reason unrelated to its content. Drop it again; if the failure repeats, report it to your administrator."
+    },
+    "list": {
+      "title": "Imported batches",
+      "empty": "No batch has been imported into this campaign.",
+      "emptyOpen": "No batch imported yet. The “Import a batch” button opens the archive deposit.",
+      "archive": "Archive",
+      "importedBy": "Imported by",
+      "status": "Status",
+      "retained": "Kept",
+      "refused": "Refused",
+      "deactivated": "account deactivated",
+      "archiveRefused": "Archive refused"
     }
   }
 }

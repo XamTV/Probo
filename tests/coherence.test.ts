@@ -180,6 +180,38 @@ export function clesAplaties(objet: Record<string, unknown>, prefixe = ''): stri
 }
 
 // ---------------------------------------------------------------------------
+// Ce que l'utilisateur lit
+//
+// Les identifiants du dossier — RG-07, US-02, M-03 — sont des clés de
+// traçabilité entre le dossier et le code. Ils ne disent rien à une chargée
+// d'admission : un écran qui affiche « Règle RG-07 » lui parle la langue du
+// jury, pas la sienne. Les maquettes d'import en affichaient une colonne, et
+// les écrans du lot 3 l'avaient recopiée le 14/12/2026.
+// ---------------------------------------------------------------------------
+
+/** Un gabarit, sans ses commentaires : ceux-là, seul le développeur les lit. */
+export function identifiantsAffiches(contenu: string): { ligne: number; texte: string }[] {
+  const visible = contenu.replace(/<!--[\s\S]*?-->/g, (commentaire) =>
+    commentaire.replace(/[^\n]/g, ' '),
+  );
+  return visible
+    .split('\n')
+    .flatMap((texte, index) =>
+      new RegExp(CLE.source).test(texte) ? [{ ligne: index + 1, texte: texte.trim() }] : [],
+    );
+}
+
+/** Les valeurs d'un fichier de traduction qui citent un identifiant du dossier. */
+export function traductionsAvecIdentifiant(objet: Record<string, unknown>): string[] {
+  return clesAplaties(objet).filter((cle) => {
+    const valeur = cle
+      .split('.')
+      .reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], objet);
+    return typeof valeur === 'string' && new RegExp(CLE.source).test(valeur);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // La langue du produit
 //
 // Le produit est en anglais — routes, dossiers, noms de fichiers, classes,
@@ -666,6 +698,23 @@ describe('Le dossier de conception et le code se tiennent', () => {
     expect([...en].filter((cle) => !fr.has(cle))).toEqual([]);
   });
 
+  it("ne montre à l'utilisateur aucun identifiant du dossier", () => {
+    // Un RG-xx à l'écran est une référence pour le jury, pas une information
+    // pour la personne qui importe. Il reste permis en commentaire.
+    const gabarits = suivis('apps/web/src')
+      .filter((chemin) => chemin.endsWith('.html'))
+      .flatMap((chemin) =>
+        identifiantsAffiches(lire(chemin)).map(({ ligne, texte }) => `${chemin}:${ligne} ${texte}`),
+      );
+    const traductions = ['fr', 'en'].flatMap((langue) =>
+      traductionsAvecIdentifiant(
+        JSON.parse(lire(`packages/shared/src/i18n/${langue}.json`)) as Record<string, unknown>,
+      ).map((cle) => `${langue}.json ${cle}`),
+    );
+
+    expect([...gabarits, ...traductions]).toEqual([]);
+  });
+
   it("n'écrit aucune chaîne d'interface dans le code du produit", () => {
     // Un accent dans le code du produit est une chaîne française qui n'est pas
     // passée par une clé. Les tests en sont exclus : leurs jeux d'essai et les
@@ -827,6 +876,23 @@ describe('Les détections attrapent ce qu elles annoncent', () => {
       'auth.title',
       'app.name',
     ]);
+  });
+
+  it('relève un identifiant du dossier affiché dans un gabarit', () => {
+    const gabarit = '<!-- RG-07 -->\n<td>RG-07</td>';
+    expect(identifiantsAffiches(gabarit).map(({ ligne }) => ligne)).toEqual([2]);
+  });
+
+  it('tolère un identifiant cité en commentaire, même sur plusieurs lignes', () => {
+    expect(
+      identifiantsAffiches('<!-- Refused entries\n(US-07, RG-07) -->\n<p>{{ t }}</p>'),
+    ).toEqual([]);
+  });
+
+  it('relève un identifiant glissé dans une traduction', () => {
+    expect(
+      traductionsAvecIdentifiant({ import: { rule: 'Règle RG-07', title: 'Importer un lot' } }),
+    ).toEqual(['import.rule']);
   });
 
   it('relève une chaîne française restée dans un gabarit', () => {

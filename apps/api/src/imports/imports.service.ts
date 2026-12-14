@@ -8,6 +8,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import {
   type ImportBatchDetail,
+  type ImportBatchListItem,
   type ImportBatchView,
   ImportErrorCode,
   type ImportProgressEvent,
@@ -142,6 +143,29 @@ export class ImportsService {
     );
 
     return toView(batch);
+  }
+
+  /**
+   * US-07, US-02 — the batches of one campaign, newest first. Another
+   * institution's campaign is a 404 rather than an empty list: an empty list
+   * would confirm that the campaign exists.
+   */
+  async listForCampaign(caller: SessionUser, campaignId: string): Promise<ImportBatchListItem[]> {
+    orNotFound(
+      await this.prisma.campaign.findFirst({
+        where: scopedWhere(caller, { id: campaignId }),
+        select: { id: true },
+      }),
+    );
+    const batches = await this.prisma.importBatch.findMany({
+      where: { campaignId },
+      orderBy: { createdAt: 'desc' },
+      select: { ...VIEW, user: { select: { name: true, isActive: true } } },
+    });
+    return batches.map(({ user, ...batch }) => ({
+      ...toView(batch),
+      importedBy: user === null ? null : { name: user.name, deactivated: !user.isActive },
+    }));
   }
 
   async findOne(caller: SessionUser, id: string): Promise<ImportBatchDetail> {

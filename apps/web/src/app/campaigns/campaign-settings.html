@@ -59,6 +59,11 @@
       <p role="alert" class="text-[13px] text-[#8A241D]">{{ t('campaign.saveFailed') }}</p>
     }
 
+    <!-- A draft campaign takes no import: nothing to list yet -->
+    @if (c.status !== 'DRAFT') {
+      <app-campaign-imports [campaignId]="c.id" [open]="c.status === 'ACTIVE'" />
+    }
+
     <!-- Expected documents -->
     <section class="flex flex-col gap-3 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
       <h2 class="text-sm font-semibold text-[#14181D]">{{ t('expectedTypes.title') }}</h2>

@@ -63,6 +63,11 @@ export class ImportsController {
     return this.imports.deposit(caller, campaignId, archive, request);
   }
 
+  @Get('campaigns/:campaignId/imports')
+  list(@CurrentUser() caller: SessionUser, @Param('campaignId', ParseUUIDPipe) campaignId: string) {
+    return this.imports.listForCampaign(caller, campaignId);
+  }
+
   @Get('imports/:id')
   findOne(@CurrentUser() caller: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.imports.findOne(caller, id);

@@ -3,7 +3,7 @@ import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { ImportBatchDetail, IngestionLimitsView } from '@probo/shared';
+import type { ImportBatchDetail, ImportBatchListItem, IngestionLimitsView } from '@probo/shared';
 import cookieParser from 'cookie-parser';
 import type { Server } from 'node:http';
 import request from 'supertest';
@@ -251,7 +251,51 @@ describe('Lot 3 — archive import', () => {
     });
   });
 
+  describe('US-07 — the imports of a campaign', () => {
+    it('lists every batch, newest first, with who imported it', async () => {
+      const res = await request(server())
+        .get(`/api/campaigns/${ACTIVE}/imports`)
+        .set('Cookie', officerA)
+        .expect(200);
+      const list = res.body as ImportBatchListItem[];
+
+      expect(list.length).toBeGreaterThan(1);
+      const dates = list.map((b) => b.createdAt);
+      expect([...dates].sort().reverse()).toEqual(dates);
+      expect(list[0].importedBy).toEqual({ name: 'charge-a@import.test', deactivated: false });
+    });
+
+    it("keeps a deactivated account's batches visible and attributed (US-02)", async () => {
+      const gone = await prisma.user.create({
+        data: {
+          institutionId: A,
+          email: 'parti@import.test',
+          name: 'Compte parti',
+          isActive: false,
+        },
+      });
+      const batch = await prisma.importBatch.create({
+        data: { campaignId: ACTIVE, userId: gone.id, archiveName: 'ancien.zip', status: 'FAILED' },
+      });
+
+      const res = await request(server())
+        .get(`/api/campaigns/${ACTIVE}/imports`)
+        .set('Cookie', officerA)
+        .expect(200);
+      const row = (res.body as ImportBatchListItem[]).find((b) => b.id === batch.id);
+
+      expect(row?.importedBy).toEqual({ name: 'Compte parti', deactivated: true });
+    });
+  });
+
   describe('US-03 — another institution sees nothing', () => {
+    it("cannot list another institution's imports", async () => {
+      await request(server())
+        .get(`/api/campaigns/${ACTIVE}/imports`)
+        .set('Cookie', officerB)
+        .expect(404);
+    });
+
     it("cannot import into another institution's campaign", async () => {
       await deposit(officerB, ACTIVE, buildZip([{ name: 'cv.pdf', content: pdf() }])).expect(404);
     });

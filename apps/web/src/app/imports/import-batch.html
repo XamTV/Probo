@@ -116,7 +116,7 @@
           <p class="text-[13px] leading-relaxed text-[#14181D]">
             {{ t('import.aborted.' + b.archiveLimit, { ceiling: ceiling(true) }) }}
           </p>
-          <dl class="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div class="flex flex-col gap-0.5">
               <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.archiveSize') }}</dt>
               <dd class="text-[17px] font-medium text-[#14181D]">{{ size(b.archiveSizeBytes) }}</dd>
@@ -136,10 +136,6 @@
                 {{ t('import.aborted.ceiling') }} — {{ t('archiveLimit.' + b.archiveLimit) }}
               </dt>
               <dd class="text-[17px] font-medium text-[#8A241D]">{{ ceiling() }}</dd>
-            </div>
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.rule') }}</dt>
-              <dd class="font-mono text-[17px] font-medium text-[#14181D]">RG-07</dd>
             </div>
           </dl>
         </section>
@@ -205,8 +201,7 @@
               <tr class="border-b border-[#D7DBE0]">
                 <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.path') }}</th>
                 <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.size') }}</th>
-                <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.reason') }}</th>
-                <th scope="col" class="py-2 font-medium">{{ t('import.aborted.rule') }}</th>
+                <th scope="col" class="py-2 font-medium">{{ t('import.refused.reason') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -218,12 +213,11 @@
                   <td class="py-2 pr-4 font-mono text-[12px] text-[#14181D]">{{ entry.path }}</td>
                   <td class="py-2 pr-4 text-[#545C66]">{{ size(entry.sizeBytes) }}</td>
                   <td
-                    class="py-2 pr-4"
+                    class="py-2"
                     [class]="incident(entry.reason) ? 'text-[#8A241D]' : 'text-[#545C66]'"
                   >
                     {{ t('rejectionReason.' + entry.reason, { maxMb: maxMb() }) }}
                   </td>
-                  <td class="py-2 font-mono text-[12px] text-[#6C757F]">RG-07</td>
                 </tr>
               }
             </tbody>
