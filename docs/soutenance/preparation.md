@@ -18,14 +18,34 @@ Ce fichier existe parce que ces décisions n'avaient d'abord vécu que dans une 
 
 **La contrepartie.** L'auteur explique et réécrit seul, au tableau, les quatre parties que le jury creusera :
 
-| Partie                                                                        | Lot | Séance sans assistant |
-| ----------------------------------------------------------------------------- | --- | --------------------- |
-| Le cloisonnement par `institutionId`, et le piège de `@UsePipes`              | 1   | À rattraper           |
-| L'authentification : Argon2, JWT en cookie `httpOnly`, verrouillage du compte | 1   | À rattraper           |
-| La décompression défensive de RG-07                                           | 3   | À faire avant fusion  |
-| La chaîne niveau 1 → réconciliation → niveau 2                                | 4-5 | À venir               |
+| Partie                                                                        | Lot | Répétition avec l'assistant | Séance sans assistant |
+| ----------------------------------------------------------------------------- | --- | --------------------------- | --------------------- |
+| Le cloisonnement par `institutionId`, et le piège de `@UsePipes`              | 1   | —                           | À rattraper           |
+| L'authentification : Argon2, JWT en cookie `httpOnly`, verrouillage du compte | 1   | —                           | À rattraper           |
+| La décompression défensive de RG-07                                           | 3   | 14/12/2026                  | À faire avant fusion  |
+| La chaîne niveau 1 → réconciliation → niveau 2                                | 4-5 | —                           | À venir               |
 
 **La méthode, à chaque lot** : l'auteur rédige **lui-même** la description de la pull request, et fait une séance d'explication à voix haute, sans assistant, avant la fusion.
+
+**Une répétition n'est pas la séance.** L'assistant y pose les questions et corrige : elle prépare la séance sans assistant, elle ne la remplace pas. Les deux colonnes restent distinctes pour que le tableau ne déclare pas faite une séance qui n'a pas eu lieu.
+
+### Points à retravailler
+
+Ce que les répétitions et les relectures ont montré de fragile. Un point se raye quand l'auteur l'a redit seul, juste, lors d'une séance sans assistant.
+
+**RG-07 — répétition du 14/12/2026.** Acquis : pourquoi l'archive est un risque, et la différence entre une entrée écartée et un lot arrêté (« un refus se compte, une attaque s'interrompt »).
+
+- [ ] Les trois attaques d'archive sont le _zip slip_, le lien symbolique et la _zip bomb_. XSS, injection et CSRF sont des attaques du web : les citer ici serait la réponse la plus coûteuse.
+- [ ] Le lien symbolique fait **lire** un fichier du serveur à la place d'un document — il ne fait rien exécuter. Le risque est la fuite, vers Mistral ou vers l'écran.
+- [ ] « On ne vérifie pas comment le chemin est écrit, on vérifie où il mène » : chercher `..` laisse passer un chemin absolu, un `..\` venu de Windows ou un lecteur `C:`, et refuse à tort `cv..final.pdf`.
+- [ ] L'en-tête du ZIP est écrit par l'attaquant et peut mentir sur la taille décompressée : on mesure les octets réellement produits.
+
+**Écrans d'import — relecture du 14/12/2026.**
+
+- [ ] Le front vérifie pour le confort de l'utilisateur, le serveur pour la sécurité : refuser une archive de 3,5 Go dans le navigateur évite des minutes d'envoi pour rien.
+- [ ] Le serveur travaille, l'écran regarde : la décompression tourne dans le worker, que l'écran soit ouvert, en veille ou fermé ; la base fait foi.
+- [ ] Le cloisonnement de la liste des lots : la campagne est cherchée avec l'`institutionId` de la session, 404 sinon ; ses lots sont sûrs par héritage. Un UUID n'est pas un secret, et c'est le test e2e qui tient la défense.
+- [ ] La reconnexion compte les échecs **d'affilée**, pas au total : six coupures séparées suivies chacune d'une reprise ne sont pas une panne.
 
 ## La démonstration
 
