@@ -1,0 +1,238 @@
+<main class="mx-auto flex min-h-dvh max-w-4xl flex-col gap-7 px-6 py-10" *transloco="let t">
+  @if (batch(); as b) {
+    <a
+      [routerLink]="['/campaigns', b.campaignId]"
+      class="text-[13px] text-[#294B8A] hover:underline"
+    >
+      ← {{ t('import.backToCampaign') }}
+    </a>
+
+    @switch (view()) {
+      <!-- In progress: the counts move with the stream -->
+      @case ('unpacking') {
+        <header class="flex flex-col gap-1.5">
+          <h1 class="text-[21px] font-semibold tracking-tight text-[#14181D]">
+            {{ t('import.batch.inProgress') }}
+          </h1>
+          <p class="text-[13px] text-[#6C757F]">
+            {{ t('import.batch.deposited', { name: b.archiveName, date: date(b.createdAt) }) }}
+          </p>
+        </header>
+
+        <section
+          class="flex flex-col gap-4 rounded-[5px] border border-[#D7DBE0] bg-white p-5"
+          aria-live="polite"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-[#14181D]">
+              {{ t('importBatchStatus.UNPACKING') }}
+            </h2>
+            <span class="text-[12.5px] font-medium text-[#294B8A]">
+              {{ t('import.batch.running') }}
+            </span>
+          </div>
+          <dl class="grid grid-cols-3 gap-4">
+            <div class="flex flex-col-reverse gap-0.5">
+              <dt class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.seen') }}</dt>
+              <dd class="text-[21px] font-semibold text-[#14181D]">{{ count(counts().seen) }}</dd>
+            </div>
+            <div class="flex flex-col-reverse gap-0.5">
+              <dt class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.retained') }}</dt>
+              <dd class="text-[21px] font-semibold text-[#14181D]">
+                {{ count(counts().retained) }}
+              </dd>
+            </div>
+            <div class="flex flex-col-reverse gap-0.5">
+              <dt class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.refused') }}</dt>
+              <dd class="text-[21px] font-semibold text-[#14181D]">
+                {{ count(counts().refused) }}
+              </dd>
+            </div>
+          </dl>
+          <p class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.canLeave') }}</p>
+        </section>
+      }
+
+      <!-- Unpacked: what was kept, what was refused and why -->
+      @case ('unpacked') {
+        <header class="flex flex-wrap items-start gap-4">
+          <div class="flex grow flex-col gap-1.5">
+            <h1 class="text-[21px] font-semibold tracking-tight text-[#14181D]">
+              {{ t('import.batch.unpacked') }}
+            </h1>
+            <p class="text-[13px] text-[#6C757F]">
+              {{ t('import.batch.deposited', { name: b.archiveName, date: date(b.createdAt) }) }}
+            </p>
+          </div>
+          <a
+            [routerLink]="['/campaigns', b.campaignId, 'import']"
+            class="inline-flex h-9 items-center rounded border border-[#D7DBE0] bg-white px-3.5 text-sm font-medium text-[#14181D] hover:border-[#545C66]"
+          >
+            {{ t('import.batch.another') }}
+          </a>
+        </header>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <section class="flex flex-col gap-1 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-[#6C757F]">
+              {{ t('import.batch.retainedTitle') }}
+            </h2>
+            <p class="text-[26px] font-semibold text-[#14181D]">{{ count(b.fileCount) }}</p>
+            <p class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.retainedDetail') }}</p>
+          </section>
+          <section class="flex flex-col gap-1 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-[#6C757F]">
+              {{ t('import.batch.refusedTitle') }}
+            </h2>
+            <p class="text-[26px] font-semibold text-[#14181D]">
+              {{ count(b.rejectedFileCount) }}
+            </p>
+            <p class="text-[12.5px] text-[#6C757F]">{{ t('import.batch.refusedDetail') }}</p>
+          </section>
+        </div>
+
+        <p
+          class="rounded-[5px] border border-[#D7DBE0] bg-[#FBFBFA] px-4 py-2.5 text-[13px] text-[#545C66]"
+        >
+          {{ t('import.batch.status', { status: t('importBatchStatus.' + b.status) }) }}
+        </p>
+      }
+
+      <!-- An archive ceiling interrupted everything (RG-07) -->
+      @case ('aborted') {
+        <header class="flex flex-col gap-1.5">
+          <h1 class="text-[21px] font-semibold tracking-tight text-[#8A241D]">
+            {{ t('import.aborted.title') }}
+          </h1>
+          <p class="text-[13px] text-[#6C757F]">
+            {{ t('import.batch.deposited', { name: b.archiveName, date: date(b.createdAt) }) }}
+          </p>
+        </header>
+
+        <section
+          role="alert"
+          class="flex flex-col gap-4 rounded-[5px] border border-[#E7C3BF] bg-[#FCF4F3] p-5"
+        >
+          <p class="text-[13px] leading-relaxed text-[#14181D]">
+            {{ t('import.aborted.' + b.archiveLimit, { ceiling: ceiling(true) }) }}
+          </p>
+          <dl class="grid grid-cols-2 gap-4 sm:grid-cols-5">
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.archiveSize') }}</dt>
+              <dd class="text-[17px] font-medium text-[#14181D]">{{ size(b.archiveSizeBytes) }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.extracted') }}</dt>
+              <dd class="text-[17px] font-medium text-[#14181D]">
+                {{ size(b.extractedBytesAtAbort) }}
+              </dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.ratio') }}</dt>
+              <dd class="text-[17px] font-medium text-[#14181D]">{{ ratio(b.observedRatio) }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[12px] text-[#6C757F]">
+                {{ t('import.aborted.ceiling') }} — {{ t('archiveLimit.' + b.archiveLimit) }}
+              </dt>
+              <dd class="text-[17px] font-medium text-[#8A241D]">{{ ceiling() }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[12px] text-[#6C757F]">{{ t('import.aborted.rule') }}</dt>
+              <dd class="font-mono text-[17px] font-medium text-[#14181D]">RG-07</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="flex flex-col gap-3 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+          <h2 class="text-sm font-semibold text-[#14181D]">{{ t('import.aborted.whatToDo') }}</h2>
+          <p class="whitespace-pre-line text-[13px] leading-relaxed text-[#545C66]">
+            {{ t('import.aborted.steps.' + b.archiveLimit) }}
+          </p>
+          <div class="flex flex-wrap items-center gap-4">
+            <a
+              [routerLink]="['/campaigns', b.campaignId, 'import']"
+              class="inline-flex h-9 items-center rounded border border-[#294B8A] bg-[#294B8A] px-3.5 text-sm font-medium text-white"
+            >
+              {{ t('import.aborted.again') }}
+            </a>
+            <span class="text-[12.5px] text-[#6C757F]">{{ t('import.aborted.audited') }}</span>
+          </div>
+        </section>
+
+        <p class="text-[12.5px] leading-relaxed text-[#6C757F]">
+          {{ t('import.aborted.why.' + b.archiveLimit) }}
+        </p>
+      }
+
+      <!-- Anything unforeseen: the batch says so rather than spinning -->
+      @case ('failed') {
+        <header class="flex flex-col gap-1.5">
+          <h1 class="text-[21px] font-semibold tracking-tight text-[#8A241D]">
+            {{ t('import.failed.title') }}
+          </h1>
+          <p class="text-[13px] text-[#6C757F]">
+            {{ t('import.batch.deposited', { name: b.archiveName, date: date(b.createdAt) }) }}
+          </p>
+        </header>
+        <p role="alert" class="text-[13px] leading-relaxed text-[#14181D]">
+          {{ t('import.failed.detail') }}
+        </p>
+        <a
+          [routerLink]="['/campaigns', b.campaignId, 'import']"
+          class="inline-flex h-9 w-fit items-center rounded border border-[#294B8A] bg-[#294B8A] px-3.5 text-sm font-medium text-white"
+        >
+          {{ t('import.aborted.again') }}
+        </a>
+      }
+    }
+
+    <!-- Every refused entry, with its path, size and reason (US-07) -->
+    @if (view() !== 'unpacking' && refusedEntries().length > 0) {
+      <section class="flex flex-col gap-3 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+        <h2 class="text-sm font-semibold text-[#14181D]">
+          {{ t('import.refused.title') }}
+          <span class="ml-1 text-[#6C757F]">· {{ count(refusedEntries().length) }}</span>
+        </h2>
+        <p class="text-[12.5px] leading-relaxed text-[#6C757F]">
+          {{
+            view() === 'unpacked' ? t('import.refused.leadKept') : t('import.refused.leadAborted')
+          }}
+        </p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-[13px]">
+            <thead class="text-[12px] text-[#6C757F]">
+              <tr class="border-b border-[#D7DBE0]">
+                <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.path') }}</th>
+                <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.size') }}</th>
+                <th scope="col" class="py-2 pr-4 font-medium">{{ t('import.refused.reason') }}</th>
+                <th scope="col" class="py-2 font-medium">{{ t('import.aborted.rule') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of refusedEntries(); track $index) {
+                <tr
+                  class="border-b border-[#EEF0F2] last:border-0"
+                  [style.background-color]="incident(entry.reason) ? '#FCF4F3' : null"
+                >
+                  <td class="py-2 pr-4 font-mono text-[12px] text-[#14181D]">{{ entry.path }}</td>
+                  <td class="py-2 pr-4 text-[#545C66]">{{ size(entry.sizeBytes) }}</td>
+                  <td
+                    class="py-2 pr-4"
+                    [class]="incident(entry.reason) ? 'text-[#8A241D]' : 'text-[#545C66]'"
+                  >
+                    {{ t('rejectionReason.' + entry.reason, { maxMb: maxMb() }) }}
+                  </td>
+                  <td class="py-2 font-mono text-[12px] text-[#6C757F]">RG-07</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (anyIncident()) {
+          <p class="text-[12.5px] text-[#8A241D]">{{ t('import.refused.incidents') }}</p>
+        }
+      </section>
+    }
+  }
+</main>

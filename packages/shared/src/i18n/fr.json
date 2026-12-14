@@ -234,5 +234,97 @@
     "MISSING_REFERENCE_PROFILE": "Un type attendu n'a pas de référentiel.",
     "ZERO_WEIGHTING": "La pondération des trois axes est entièrement nulle.",
     "CLOSED_WINDOW": "La clôture précède l'ouverture."
+  },
+  "import": {
+    "backToCampaign": "Retour à la campagne",
+    "deposit": {
+      "title": "Importer un lot",
+      "lead": "L'archive ZIP est le seul canal d'entrée. Aucun compte tiers à connecter, aucune autorisation à demander à votre DSI.",
+      "destination": "Campagne de destination",
+      "notActive": "Seule une campagne active accepte un import.",
+      "drop": "Déposez votre archive ZIP ici",
+      "or": "ou",
+      "choose": "Choisir un fichier",
+      "sending": "Envoi de l'archive — {{percent}} %",
+      "keepOpen": "Gardez cet écran ouvert jusqu'à la fin de l'envoi. Ensuite, la décompression se poursuit sur le serveur."
+    },
+    "grouping": {
+      "title": "Comment vos fichiers seront regroupés par candidat",
+      "lead": "Aucune réorganisation n'est demandée : les deux structures ci-dessous fonctionnent.",
+      "byFolder": "Un sous-dossier par candidat",
+      "byPrefix": "À défaut, le préfixe du nom de fichier",
+      "folderExample": "candidatures.zip\n├── benali_yasmine/\n│   ├── cv.pdf\n│   └── lettre.pdf\n└── rousseau_camille/\n    └── cv.pdf",
+      "prefixExample": "candidatures.zip\n├── benali_yasmine_cv.pdf\n├── benali_yasmine_lettre.pdf\n└── rousseau_camille_cv.pdf"
+    },
+    "limits": {
+      "title": "Ce qui sera accepté",
+      "format": "Format des documents",
+      "pdfOnly": "PDF uniquement",
+      "fileSize": "Taille par fichier",
+      "fileCount": "Fichiers par archive",
+      "archiveSize": "Taille de l'archive",
+      "note": "Un fichier trop gros ou d'un autre format est refusé et listé avec son motif ; le reste du lot est traité normalement. Une archive qui dépasse ses propres plafonds est refusée en entier."
+    },
+    "error": {
+      "NOT_ZIP_NAME": "Seule une archive .zip est acceptée.",
+      "NOT_A_ZIP": "Ce fichier n'est pas une archive ZIP lisible.",
+      "CAMPAIGN_NOT_ACTIVE": "Cette campagne n'est pas active : elle n'accepte aucun import.",
+      "ARCHIVE_MISSING": "Aucune archive n'a été reçue. Déposez-la à nouveau.",
+      "TOO_LARGE": "Cette archive dépasse {{max}}, la taille maximale acceptée. Découpez le lot en plusieurs archives.",
+      "UNAVAILABLE": "L'envoi a échoué. Réessayez dans un instant."
+    },
+    "batch": {
+      "deposited": "{{name}} · déposée le {{date}}",
+      "inProgress": "Import en cours",
+      "running": "En cours",
+      "seen": "entrées examinées",
+      "retained": "documents retenus",
+      "refused": "entrées refusées",
+      "canLeave": "Vous pouvez fermer cet écran, la décompression continue sur le serveur.",
+      "unpacked": "Décompression terminée",
+      "another": "Importer un autre lot",
+      "retainedTitle": "Décompression — retenus",
+      "retainedDetail": "documents importés dans la campagne",
+      "refusedTitle": "Décompression — refusés",
+      "refusedDetail": "entrées jamais écrites sur le disque",
+      "status": "État du lot : {{status}}."
+    },
+    "refused": {
+      "title": "Entrées refusées à la décompression",
+      "leadKept": "Jamais écrites sur le disque. Un refus n'interrompt pas l'import : le reste du lot a été traité normalement.",
+      "leadAborted": "Refusées avant que l'archive ne soit interrompue. Aucune n'a été conservée.",
+      "path": "Entrée de l'archive",
+      "size": "Taille",
+      "reason": "Motif du refus",
+      "incidents": "Les refus surlignés sont des incidents de sécurité : ils ont été inscrits au journal d'audit."
+    },
+    "aborted": {
+      "title": "Archive refusée — aucun fichier n'a été importé",
+      "DECOMPRESSION_RATIO": "La décompression a été interrompue en cours de route : le contenu extrait dépassait {{ceiling}} fois la taille de l'archive, plafond au-delà duquel Probo cesse d'écrire. Les fichiers déjà extraits ont été supprimés.",
+      "EXTRACTED_SIZE": "La décompression a été interrompue en cours de route : le contenu extrait dépassait {{ceiling}}, la taille totale qu'une archive peut occuper une fois décompressée. Les fichiers déjà extraits ont été supprimés.",
+      "FILE_COUNT": "La décompression a été interrompue en cours de route : l'archive contient plus de {{ceiling}} fichiers, le nombre maximal par archive. Les fichiers déjà extraits ont été supprimés.",
+      "archiveSize": "Taille de l'archive",
+      "extracted": "Extrait avant interruption",
+      "ratio": "Rapport constaté",
+      "ceiling": "Plafond",
+      "rule": "Règle",
+      "whatToDo": "Que faire",
+      "steps": {
+        "DECOMPRESSION_RATIO": "1. Vérifiez que l'archive ne contient pas de fichier compressé à l'intérieur — une archive dans une archive produit ce rapport.\n2. Recréez l'archive à partir du dossier de candidatures, sans y inclure d'autres dossiers.\n3. Si le problème persiste, découpez le lot en plusieurs archives plus petites.",
+        "EXTRACTED_SIZE": "1. Vérifiez que l'archive ne contient que les dossiers de candidatures.\n2. Découpez le lot en plusieurs archives plus petites, par exemple par ordre alphabétique des candidats.",
+        "FILE_COUNT": "1. Vérifiez que l'archive ne contient que les dossiers de candidatures.\n2. Découpez le lot en plusieurs archives plus petites, par exemple par ordre alphabétique des candidats."
+      },
+      "again": "Déposer une autre archive",
+      "audited": "Cet incident a été inscrit au journal d'audit.",
+      "why": {
+        "DECOMPRESSION_RATIO": "Ce plafond protège le serveur d'une archive piégée dont le contenu décompressé saturerait le disque. Il est vérifié pendant l'extraction, sur le flux, et non d'après l'en-tête de l'archive — une archive malveillante y déclare une taille mensongère.",
+        "EXTRACTED_SIZE": "Ce plafond borne l'espace disque qu'un seul lot peut occuper. Il est mesuré pendant l'extraction, sur le flux, et non d'après les tailles que l'archive déclare.",
+        "FILE_COUNT": "Ce plafond borne la durée d'un import et celle de l'analyse qui le suit. Les entrées refusées comptent aussi : une archive ne peut pas le contourner avec des fichiers que Probo écarte."
+      }
+    },
+    "failed": {
+      "title": "L'import a échoué",
+      "detail": "L'archive n'a pas pu être traitée jusqu'au bout, pour une raison qui ne tient pas à son contenu. Déposez-la à nouveau ; si l'échec se répète, signalez-le à votre administrateur."
+    }
   }
 }

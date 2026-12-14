@@ -234,5 +234,97 @@
     "MISSING_REFERENCE_PROFILE": "An expected type has no reference.",
     "ZERO_WEIGHTING": "The weighting of the three axes is zero throughout.",
     "CLOSED_WINDOW": "The closing date precedes the opening date."
+  },
+  "import": {
+    "backToCampaign": "Back to the campaign",
+    "deposit": {
+      "title": "Import a batch",
+      "lead": "A ZIP archive is the only way in. No third-party account to connect, no authorisation to request from your IT department.",
+      "destination": "Destination campaign",
+      "notActive": "Only an active campaign accepts an import.",
+      "drop": "Drop your ZIP archive here",
+      "or": "or",
+      "choose": "Choose a file",
+      "sending": "Sending the archive — {{percent}}%",
+      "keepOpen": "Keep this screen open until the upload ends. Unpacking then carries on on the server."
+    },
+    "grouping": {
+      "title": "How your files will be grouped by candidate",
+      "lead": "No reorganisation is needed: both structures below work.",
+      "byFolder": "One subfolder per candidate",
+      "byPrefix": "Otherwise, the file name prefix",
+      "folderExample": "applications.zip\n├── benali_yasmine/\n│   ├── resume.pdf\n│   └── letter.pdf\n└── rousseau_camille/\n    └── resume.pdf",
+      "prefixExample": "applications.zip\n├── benali_yasmine_resume.pdf\n├── benali_yasmine_letter.pdf\n└── rousseau_camille_resume.pdf"
+    },
+    "limits": {
+      "title": "What will be accepted",
+      "format": "Document format",
+      "pdfOnly": "PDF only",
+      "fileSize": "Size per file",
+      "fileCount": "Files per archive",
+      "archiveSize": "Archive size",
+      "note": "A file that is too large or in another format is refused and listed with its reason; the rest of the batch is processed normally. An archive that exceeds its own ceilings is refused as a whole."
+    },
+    "error": {
+      "NOT_ZIP_NAME": "Only a .zip archive is accepted.",
+      "NOT_A_ZIP": "This file is not a readable ZIP archive.",
+      "CAMPAIGN_NOT_ACTIVE": "This campaign is not active: it accepts no import.",
+      "ARCHIVE_MISSING": "No archive was received. Please drop it again.",
+      "TOO_LARGE": "This archive exceeds {{max}}, the maximum size accepted. Split the batch into several archives.",
+      "UNAVAILABLE": "The upload failed. Please try again in a moment."
+    },
+    "batch": {
+      "deposited": "{{name}} · deposited on {{date}}",
+      "inProgress": "Import in progress",
+      "running": "Running",
+      "seen": "entries examined",
+      "retained": "documents kept",
+      "refused": "entries refused",
+      "canLeave": "You can close this screen; unpacking continues on the server.",
+      "unpacked": "Unpacking complete",
+      "another": "Import another batch",
+      "retainedTitle": "Unpacking — kept",
+      "retainedDetail": "documents imported into the campaign",
+      "refusedTitle": "Unpacking — refused",
+      "refusedDetail": "entries never written to disk",
+      "status": "Batch status: {{status}}."
+    },
+    "refused": {
+      "title": "Entries refused while unpacking",
+      "leadKept": "Never written to disk. A refusal does not stop the import: the rest of the batch was processed normally.",
+      "leadAborted": "Refused before the archive was interrupted. None was kept.",
+      "path": "Archive entry",
+      "size": "Size",
+      "reason": "Reason for refusal",
+      "incidents": "The highlighted refusals are security incidents: they were written to the audit log."
+    },
+    "aborted": {
+      "title": "Archive refused — no file was imported",
+      "DECOMPRESSION_RATIO": "Unpacking was interrupted midway: the extracted content exceeded {{ceiling}} times the size of the archive, the ceiling beyond which Probo stops writing. Files already extracted were deleted.",
+      "EXTRACTED_SIZE": "Unpacking was interrupted midway: the extracted content exceeded {{ceiling}}, the total size an archive may take once unpacked. Files already extracted were deleted.",
+      "FILE_COUNT": "Unpacking was interrupted midway: the archive holds more than {{ceiling}} files, the maximum per archive. Files already extracted were deleted.",
+      "archiveSize": "Archive size",
+      "extracted": "Extracted before interruption",
+      "ratio": "Observed ratio",
+      "ceiling": "Ceiling",
+      "rule": "Rule",
+      "whatToDo": "What to do",
+      "steps": {
+        "DECOMPRESSION_RATIO": "1. Check that the archive contains no compressed file inside it — an archive within an archive produces this ratio.\n2. Rebuild the archive from the applications folder, without any other folder.\n3. If the problem persists, split the batch into several smaller archives.",
+        "EXTRACTED_SIZE": "1. Check that the archive contains only the applications folders.\n2. Split the batch into several smaller archives, for instance by candidates' alphabetical order.",
+        "FILE_COUNT": "1. Check that the archive contains only the applications folders.\n2. Split the batch into several smaller archives, for instance by candidates' alphabetical order."
+      },
+      "again": "Deposit another archive",
+      "audited": "This incident was written to the audit log.",
+      "why": {
+        "DECOMPRESSION_RATIO": "This ceiling protects the server from a booby-trapped archive whose unpacked content would fill the disk. It is checked during extraction, on the stream, not from the archive header — a malicious archive declares a false size there.",
+        "EXTRACTED_SIZE": "This ceiling bounds the disk space a single batch can take. It is measured during extraction, on the stream, not from the sizes the archive declares.",
+        "FILE_COUNT": "This ceiling bounds how long an import and the analysis after it can take. Refused entries count too: an archive cannot get around it with files Probo sets aside."
+      }
+    },
+    "failed": {
+      "title": "The import failed",
+      "detail": "The archive could not be processed to the end, for a reason unrelated to its content. Drop it again; if the failure repeats, report it to your administrator."
+    }
   }
 }

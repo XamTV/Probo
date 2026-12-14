@@ -20,6 +20,16 @@
           {{ saving() ? t('campaign.activating') : t('campaign.activate') }}
         </button>
       }
+
+      <!-- Both roles import: it is the admissions officer's work (US-07) -->
+      @if (c.status === 'ACTIVE') {
+        <a
+          [routerLink]="['/campaigns', c.id, 'import']"
+          class="inline-flex h-9 shrink-0 items-center rounded border border-[#294B8A] bg-[#294B8A] px-3.5 text-sm font-medium text-white"
+        >
+          {{ t('import.deposit.title') }}
+        </a>
+      }
     </div>
 
     @if (!canWrite()) {

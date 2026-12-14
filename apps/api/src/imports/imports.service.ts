@@ -11,6 +11,7 @@ import {
   type ImportBatchView,
   ImportErrorCode,
   type ImportProgressEvent,
+  isUnpacking,
   type SessionUser,
 } from '@probo/shared';
 import type { Queue } from 'bullmq';
@@ -206,7 +207,7 @@ export class ImportsService {
     // the first read is in flight is still heard — and read again.
     const updates = merge(defer(stored), live).pipe(
       // Inclusive: the settling event itself goes out before the stream ends.
-      takeWhile((event) => isLive(event), true),
+      takeWhile((event) => isUnpacking(event.status), true),
       map((data): MessageEvent => ({ type: 'progress', data })),
     );
 
@@ -235,14 +236,6 @@ export class ImportsService {
       };
     });
   }
-}
-
-/**
- * Whether lot 3 still has something to report. Past unpacking, the batch waits
- * for the identity reading of lot 4, which will widen this when it exists.
- */
-function isLive(event: ImportProgressEvent): boolean {
-  return event.status === 'PENDING' || event.status === 'UNPACKING';
 }
 
 /**

@@ -10,10 +10,12 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ARCHIVE_FIELD, type SessionUser } from '@probo/shared';
+import { ARCHIVE_FIELD, type IngestionLimitsView, type SessionUser } from '@probo/shared';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { readIngestionLimits } from '../ingestion/ingestion-limits';
 import { ImportsService } from './imports.service';
 
 /**
@@ -23,7 +25,23 @@ import { ImportsService } from './imports.service';
  */
 @Controller()
 export class ImportsController {
-  constructor(private readonly imports: ImportsService) {}
+  constructor(
+    private readonly imports: ImportsService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /**
+   * The ceilings the deposit screen announces, read where the upload and the
+   * worker read them: a screen that printed its own numbers would go on
+   * promising 3 GB the day production lowers the limit.
+   *
+   * A path of its own rather than imports/limits, which would depend on being
+   * declared before imports/:id to escape the UUID pipe.
+   */
+  @Get('ingestion-limits')
+  limits(): IngestionLimitsView {
+    return readIngestionLimits(this.config);
+  }
 
   /**
    * 202: the archive is accepted for unpacking, not unpacked. What became of

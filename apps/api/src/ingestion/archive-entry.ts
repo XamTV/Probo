@@ -120,7 +120,5 @@ export function rejectOnHeader(header: {
   return null;
 }
 
-/** The two refusals that are attacks rather than accidents: they are audited. */
-export function isSecurityIncident(reason: RejectionReason): boolean {
-  return reason === 'PATH_ESCAPE' || reason === 'NOT_REGULAR_FILE';
-}
+// In the shared contract: the import screen highlights exactly what is audited.
+export { isSecurityIncident } from '@probo/shared';

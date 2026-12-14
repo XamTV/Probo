@@ -49,6 +49,38 @@ export interface ImportProgressEvent {
 }
 
 /**
+ * Whether a batch is still being unpacked — the only phase lot 3 reports on.
+ * Past it the batch waits for the identity reading of lot 4, and the progress
+ * stream closes: the screen must stop listening there too, or EventSource
+ * reconnects on its own and reopens a stream that has nothing left to say.
+ */
+export function isUnpacking(status: ImportBatchStatus): boolean {
+  return status === 'PENDING' || status === 'UNPACKING';
+}
+
+/**
+ * The two refusals that are attacks rather than accidents. The worker writes
+ * them to the audit log, and the import screen highlights them: one rule, so
+ * the screen never says "logged" of an entry that was not.
+ */
+export function isSecurityIncident(reason: RejectionReason): boolean {
+  return reason === 'PATH_ESCAPE' || reason === 'NOT_REGULAR_FILE';
+}
+
+/**
+ * The RG-07 ceilings in force, as the deposit screen announces them. Read from
+ * the server's environment, so that the screen never promises a limit the
+ * server does not apply.
+ */
+export interface IngestionLimitsView {
+  maxFileSizeBytes: number;
+  maxFileCount: number;
+  maxExtractedBytes: number;
+  maxDecompressionRatio: number;
+  maxArchiveBytes: number;
+}
+
+/**
  * Error codes the upload route answers with, translated by the screen under
  * `import.error.<code>`.
  */

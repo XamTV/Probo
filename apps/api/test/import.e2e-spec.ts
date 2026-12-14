@@ -3,7 +3,7 @@ import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { ImportBatchDetail } from '@probo/shared';
+import type { ImportBatchDetail, IngestionLimitsView } from '@probo/shared';
 import cookieParser from 'cookie-parser';
 import type { Server } from 'node:http';
 import request from 'supertest';
@@ -234,6 +234,20 @@ describe('Lot 3 — archive import', () => {
         .post(`/api/campaigns/${ACTIVE}/imports`)
         .set('Cookie', officerA)
         .expect(400);
+    });
+
+    it('announces the ceilings it applies, for the deposit screen', async () => {
+      const res = await request(server())
+        .get('/api/ingestion-limits')
+        .set('Cookie', officerA)
+        .expect(200);
+      const limits = res.body as IngestionLimitsView;
+      expect(limits.maxDecompressionRatio).toBeGreaterThan(0);
+      expect(limits.maxArchiveBytes).toBeGreaterThan(limits.maxFileSizeBytes);
+    });
+
+    it('announces them to a signed-in user only', async () => {
+      await request(server()).get('/api/ingestion-limits').expect(401);
     });
   });
 
