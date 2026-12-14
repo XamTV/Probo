@@ -179,6 +179,18 @@ Jeton en cookie `httpOnly`, `sameSite=lax`, `secure` en production, douze heures
 
 Les comptes sont créés par l'administrateur de l'établissement. Il n'y a aucun parcours d'inscription, donc aucune surface d'énumération ni de création automatisée. Un compte créé n'a **aucune empreinte de mot de passe** : `password_hash` est nullable, et la connexion refuse une ligne qui n'en porte pas (voir A02). Il ne devient joignable que lorsque son titulaire parcourt le lien d'invitation, livré avec le lot 2 et décrit en A02, et choisit lui-même son mot de passe.
 
+### Les comptes de développement ne sortent pas de la machine
+
+Le seed crée des comptes dont le mot de passe est **publié** : dans le README, dans `scripts/recette.sh`, dans le seed lui-même, sur un dépôt public. Le cacher n'apporterait rien. Ce qui compte est l'endroit où ces comptes existent.
+
+Jusqu'au 14/12/2026, le seed refusait seulement `NODE_ENV=production` : une **liste d'interdits**. Une variable absente ou mal orthographiée le laissait écrire ces comptes dans n'importe quelle base. Le scénario réaliste est l'instance de démonstration du jury, peuplée au seed par commodité : un compte administrateur ouvert à quiconque a lu le dépôt.
+
+La garde est désormais une **liste d'autorisations**, dans `apps/api/src/common/seed-guard.ts` : le seed ne s'exécute que contre une base dont l'hôte est `localhost`, `127.0.0.1` ou `::1`, ce que sont le poste, le service de la CI et la recette. Un hôte passé en paramètre (`?host=`), que le pilote PostgreSQL préfère à l'adresse, est refusé. La production reste refusée même sur une base locale.
+
+**Vérifiée.** Treize cas, et chacune des quatre défenses a été sabotée exprès : chaque sabotage fait échouer au moins un test.
+
+**Limite assumée.** Une base distante rendue locale par un tunnel SSH passe la garde. Elle protège de l'oubli, pas d'un geste délibéré. Une instance en ligne se peuple par la commande d'administration de `Q-03`, jamais par le seed.
+
 ---
 
 ## A10 — Falsification de requête côté serveur : sans objet

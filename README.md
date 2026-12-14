@@ -54,7 +54,7 @@ Vérification : `npm run recette` construit tout, démarre l'application et s'y 
 
 ### Comptes de développement
 
-Créés par `npm run db:seed`, mot de passe commun `ProboDemo2026!`.
+Créés par `npm run db:seed`, mot de passe commun `ProboDemo2026!`. Le mot de passe est public : le seed refuse donc toute base qui n'est pas sur la machine (`localhost`), et la production — voir le [plan de sécurisation](docs/securite/plan-securisation.md), A07.
 
 | Identifiant         | Rôle               | Établissement                     |
 | ------------------- | ------------------ | --------------------------------- |

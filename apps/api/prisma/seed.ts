@@ -2,6 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
 import { config as loadEnv } from 'dotenv';
 import { envFile } from '../src/common/monorepo-root';
+import { seedRefusal } from '../src/common/seed-guard';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 // The monorepo has a single .env file, at the root. Loaded here too so the
@@ -36,12 +37,11 @@ const DATA = [
 ] as const;
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('The seed creates accounts with a published password. Not in production.');
-  }
+  const refusal = seedRefusal(process.env);
+  if (refusal !== null) throw new Error(refusal);
 
-  const url = process.env.DATABASE_URL;
-  if (url === undefined) throw new Error('DATABASE_URL is not set.');
+  // Checked by seedRefusal, which refuses a missing address.
+  const url = process.env.DATABASE_URL as string;
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
