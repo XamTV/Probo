@@ -52,7 +52,7 @@ mkdir -p lot/dupont_lea && cp cv.pdf lettre.pdf lot/dupont_lea/ && (cd lot && zi
 - À la fin de l'envoi, l'écran du lot s'ouvre seul, à une adresse `/imports/…`.
 - Les compteurs d'entrées examinées, retenues et refusées avancent, puis l'écran annonce la fin de la décompression.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK (navigateur intégré ; les fichiers sont remis à la page par un script, la fenêtre de sélection de macOS n'étant pas pilotable).
 
 ### REC-02 · Déposer une archive par sélection de fichier
 
@@ -67,7 +67,7 @@ _US-07 — le dépôt accepte la sélection de fichier._
 
 **Attendu.** Le même déroulé que REC-01.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK, par le champ « Choisir un fichier » (navigateur intégré ; les fichiers sont remis à la page par un script, la fenêtre de sélection de macOS n'étant pas pilotable).
 
 ### REC-03 · Refuser dans le navigateur un fichier qui n'est pas un .zip
 
@@ -85,7 +85,7 @@ _US-07 — un fichier hors types autorisés est rejeté et listé à l'écran, j
 - Le message « Seule une archive .zip est acceptée. » s'affiche.
 - Rien n'est envoyé : aucune barre d'envoi, aucune requête `POST …/imports` dans l'onglet Réseau.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : message affiché, aucune requête d'envoi dans l'onglet Réseau.
 
 ### REC-04 · Refuser une archive au-dessus de la taille maximale
 
@@ -109,7 +109,7 @@ head -c 2000000 /dev/urandom > bruit.bin && zip lourd.zip bruit.bin
 
 **Après.** Remettre `INGESTION_MAX_ARCHIVE_SIZE_MB=3072`.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : plafond lu sur le serveur, « 1 Mo » affiché, aucune requête d'envoi. Plafond passé en variable d'environnement au lancement, plutôt qu'en modifiant `.env`.
 
 ### REC-05 · Refuser un fichier renommé en .zip
 
@@ -132,7 +132,7 @@ cp cv.pdf faux.zip
 - Le serveur le refuse, et l'écran affiche « Ce fichier n'est pas une archive ZIP lisible. »
 - Aucun lot n'apparaît dans la liste des imports de la campagne.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : le serveur répond 400, 14 lots avant et après.
 
 ### REC-06 · N'accepter un import que dans une campagne active
 
@@ -150,7 +150,7 @@ _US-07 — le dépôt se fait dans une campagne active._
 - La page de la campagne ne propose pas **Importer un lot**.
 - À l'adresse directe, l'écran indique « Seule une campagne active accepte un import. » La zone de dépôt est grisée, et y déposer une archive n'envoie rien.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : zone grisée, bouton désactivé, aucune requête vers la campagne en brouillon.
 
 ### Les archives des recettes suivantes
 
@@ -180,7 +180,7 @@ _US-07 — l'écran affiche l'avancement ; la décompression continue sur le ser
 - À la fin : « Décompression terminée », **4** documents retenus, **0** entrée refusée.
 - Après rechargement, le même écran, à la même adresse.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK. Les compteurs ont été vus avancer (0, 1, 3) sur `trop-de-fichiers.zip` : 4 fichiers se décompressent trop vite pour être suivis.
 
 ### REC-08 · Lister chaque entrée refusée, sans interrompre le lot
 
@@ -196,7 +196,7 @@ _US-07 — les fichiers trop gros ou hors types autorisés sont rejetés et list
 **Attendu.**
 
 - « Décompression terminée » : **1** document retenu, **5** entrées refusées.
-- Le tableau des entrées refusées porte cinq lignes, chacune avec son chemin, sa taille et son motif :
+- Le tableau des entrées refusées porte cinq lignes, chacune avec son chemin, sa taille et son motif. Le lien symbolique affiche « — » pour taille : il n'a pas de contenu, et n'est jamais lu.
 
 | Entrée                         | Motif affiché                                               |
 | ------------------------------ | ----------------------------------------------------------- |
@@ -208,7 +208,7 @@ _US-07 — les fichiers trop gros ou hors types autorisés sont rejetés et list
 
 - Les deux lignes du chemin sortant et du lien symbolique, **et elles seules**, sont surlignées, et l'écran indique qu'elles ont été inscrites au journal d'audit.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : 1 retenu, 5 refusés, seules les lignes du chemin sortant et du lien symbolique surlignées.
 
 ### REC-09 · Arrêter une zip bomb en cours d'extraction
 
@@ -227,7 +227,7 @@ _US-07 — une archive dont le rapport de décompression dépasse le plafond est
 - L'extrait avant interruption est de l'ordre de **15 Mo**, loin des 150 Mo de l'archive entière : la preuve qu'elle n'a pas attendu la fin.
 - Aucun document retenu. L'écran indique que l'incident a été inscrit au journal d'audit, et dit quoi faire.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : rapport × 100,1, 14,7 Mo extraits avant l'arrêt pour une archive de 150,8 ko.
 
 ### REC-10 · Arrêter une archive de plus de 4 000 fichiers
 
@@ -245,7 +245,7 @@ _US-07 — un plafond d'archive dépassé interrompt tout._
 - Le message parle de plus de **4 000** fichiers, le nombre maximal par archive.
 - Aucun document retenu : les 4 000 premiers fichiers, déjà extraits, ont été supprimés.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : plafond de 4 000 fichiers, 112,2 ko extraits puis supprimés.
 
 ### REC-11 · Arrêter une archive trop volumineuse une fois décompressée
 
@@ -265,7 +265,7 @@ _US-07 — un plafond d'archive dépassé interrompt tout._
 
 **Après.** Remettre `INGESTION_MAX_EXTRACTED_SIZE_MB=4096`.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : 10 Mo extraits puis supprimés, rapport × 0,7. Plafond passé en variable d'environnement au lancement.
 
 ### REC-12 · Retrouver les lots d'une campagne
 
@@ -284,7 +284,7 @@ _US-07 — chaque entrée refusée est consultable ; elle doit pouvoir se retrou
 - Les lots arrêtés par un plafond sont marqués « Archive refusée ».
 - Un clic ouvre l'écran du lot.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : 18 lots, du plus récent au plus ancien ; un clic ouvre le lot.
 
 ### REC-13 · Garder attribué le lot d'un compte désactivé
 
@@ -303,7 +303,7 @@ _US-02 — les lots importés par un compte désactivé restent visibles et attr
 
 **Après.** Réactiver le compte.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : « Dominique Rey · compte désactivé » ; compte réactivé ensuite.
 
 ### REC-14 · Ne jamais montrer le lot d'un autre établissement
 
@@ -321,4 +321,4 @@ _US-03 — un utilisateur ne voit jamais les données d'un autre établissement.
 - Aucune information du lot ni de la campagne ne s'affiche : ni nom d'archive, ni compteur, ni nom de personne.
 - Dans l'onglet Réseau, `GET /api/imports/<id>` et `GET /api/campaigns/<id>/imports` répondent **404**, et non 403 : l'API ne confirme même pas que le lot existe.
 
-**Dernier passage.** Jamais passée.
+**Dernier passage.** 14/12/2026 — OK : trois 404 et rien d'affiché. L'écran du lot reste blanc au lieu de dire que le lot est introuvable — défaut d'affichage, sans fuite.
