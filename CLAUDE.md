@@ -92,6 +92,15 @@ Cadré le 05/10/2026.
 
 **Signaler sans bloquer :** les incohérences trouvées en chemin, en fin de message.
 
+### Garder l'auteur maître de ce qui est écrit
+
+Cadré le 14/12/2026, après une séance où l'assistant a produit environ 1 500 lignes que l'auteur n'avait pas lues. Le hook garde le contrôle de ce qui **part** dans le dépôt ; il ne garde pas la compréhension de ce qui y **entre**, et c'est elle que le jury interroge.
+
+- **Des pas qu'on relit en dix minutes.** Une demande large (« on attaque les écrans ») se découpe en morceaux, chacun présenté avant le suivant : ce qu'il fait, pourquoi, et l'extrait de code qui le porte.
+- **L'assistant écrit, l'auteur comprend.** Les rôles ne s'inversent pas : l'auteur ne veut pas perdre de temps à écrire ce que l'assistant écrit bien. Il veut pouvoir l'expliquer seul.
+- **Sur les passages qui comptent, l'assistant demande à l'auteur de reformuler.** Un choix non évident, une défense de sécurité, une règle de gestion, un piège technique : l'assistant pose une question et attend que l'auteur explique sa compréhension avec ses mots, puis corrige ce qui manque. Pas sur chaque ligne, pas sur le mécanique.
+- **Rien ne se commit que l'auteur n'a pas relu.**
+
 **Ces arrêts sont tenus par le harnais, pas par la mémoire.** `.claude/hooks/refus-publication.sh` refuse `git commit`, les poussées sur `origin`, et l'ouverture ou la fusion d'une pull request. Le refus est sans appel : **ces commandes reviennent à l'auteur**, qui les lance lui-même après relecture. Présenter le travail à relire et la commande prête à coller fait partie du travail.
 
 **Le message de commit s'écrit dans `.commits/`**, à la racine du dépôt, ignoré par git. Pas dans un dossier temporaire : un chemin de session a disparu le lendemain, au moment précis où l'auteur veut relire ce qu'il s'apprête à committer. Voir les entrées des 08/10 et 02/11/2026 au journal.
