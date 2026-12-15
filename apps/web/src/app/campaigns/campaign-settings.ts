@@ -9,6 +9,7 @@ import {
 import { TranslocoDirective } from '@jsverse/transloco';
 
 import { SessionService } from '../auth/session.service';
+import { CampaignImports } from '../imports/campaign-imports';
 import { CampaignsService, type CampaignDetail } from './campaigns.service';
 
 /** US-05 — the four types an institution may ask for. OTHER is not one. */
@@ -32,7 +33,7 @@ const TYPES: ExpectedDocumentType[] = [
  */
 @Component({
   selector: 'app-campaign-settings',
-  imports: [FormsModule, RouterLink, TranslocoDirective],
+  imports: [CampaignImports, FormsModule, RouterLink, TranslocoDirective],
   templateUrl: './campaign-settings.html',
 })
 export class CampaignSettings {

@@ -63,28 +63,30 @@ node "Poste de développement\n<<en place>>" as POSTE {
 node "GitHub Actions\n<<en place>>" as CI {
   artifact "Qualité, tests et build\nformat · lint · unitaires · e2e" as JOB
   database "postgres:17-alpine\nservice éphémère" as PG_CI
+  database "redis:7-alpine\nservice éphémère" as REDIS_CI
 }
 
 WEB_DEV --> API_DEV : HTTP /api
 API_DEV --> PG_DEV : TCP 5433
-API_DEV ..> REDIS_DEV : TCP 6380\n<<dès le lot 4>>
+API_DEV --> REDIS_DEV : TCP 6380\nfile d'import
 JOB --> PG_CI : migrations + e2e
+JOB --> REDIS_CI : e2e de l'import
 
 ' ───────────────────────────── CIBLE, LOT 7 ─────────────────────────
 
 node "VPS Scaleway — Paris\n<<cible, lot 7>>" as VPS #FBFBFA {
-  node "Proxy inverse\nTLS, limitation de débit" as PROXY
+  node "Proxy inverse\nTLS, limitation de débit\nflux SSE sans tampon" as PROXY
   artifact "Front Angular\nfichiers statiques" as WEB_PROD
   artifact "API NestJS\n+ workers BullMQ" as API_PROD
   database "PostgreSQL" as PG_PROD
   database "Redis" as REDIS_PROD
-  artifact "Volume disque\ndocuments candidats" as DISQUE
+  artifact "Volume disque ≥ 50 Go\ndocuments candidats" as DISQUE
 }
 
-cloud "API Mistral\nhébergée en UE" as MISTRAL
+cloud "API Mistral\npoint d'accès UE\ninférence dans l'EEE" as MISTRAL
 
 PROXY --> WEB_PROD
-PROXY --> API_PROD : /api
+PROXY --> API_PROD : /api\nflux SSE d'avancement
 API_PROD --> PG_PROD
 API_PROD --> REDIS_PROD
 API_PROD --> DISQUE
@@ -95,7 +97,9 @@ JOB ..> VPS : déploiement\n<<lot 7>>
 note bottom of VPS
   **Rien de ceci n'existe au 02/11/2026.**
   Pas de Dockerfile, pas de VPS provisionné,
-  ni BullMQ ni client Mistral installés.
+  pas de client Mistral. BullMQ est installé
+  depuis le lot 3 ; son travailleur tourne
+  dans le processus de l'API.
 
   Livré au lot 7, avec la configuration
   (A05) et la chaîne de dépendances (A06).
@@ -129,6 +133,13 @@ note bottom of DISQUE
   relève de l'hébergeur et est traité au lot 7 ;
   la migration vers un stockage objet est
   classée `S-03`.
+
+  **Un dossier par établissement** : la clé
+  `{institutionId}/{campaignId}/{batchId}/{uuid}`
+  est construite par le serveur, et toute
+  lecture hors du dossier de la session est
+  refusée (Q-08). 50 Go couvrent une dizaine
+  de lots maximaux de 4 Go en rétention (Q-04).
 end note
 
 @enduml

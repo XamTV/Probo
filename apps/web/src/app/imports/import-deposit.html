@@ -1,0 +1,123 @@
+<main class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-7 px-6 py-10" *transloco="let t">
+  @if (campaign(); as c) {
+    <a [routerLink]="['/campaigns', c.id]" class="text-[13px] text-[#294B8A] hover:underline">
+      ← {{ t('import.backToCampaign') }}
+    </a>
+
+    <header class="flex flex-col gap-1.5">
+      <h1 class="text-[21px] font-semibold tracking-tight text-[#14181D]">
+        {{ t('import.deposit.title') }}
+      </h1>
+      <p class="text-[13px] leading-relaxed text-[#6C757F]">{{ t('import.deposit.lead') }}</p>
+    </header>
+
+    <section class="flex flex-col gap-1 rounded-[5px] border border-[#D7DBE0] bg-white px-5 py-4">
+      <span class="text-xs font-medium uppercase tracking-wider text-[#6C757F]">
+        {{ t('import.deposit.destination') }}
+      </span>
+      <span class="text-sm font-medium text-[#14181D]">
+        {{ c.name }} · {{ t('campaignStatus.' + c.status) }}
+      </span>
+      @if (!open()) {
+        <p role="status" class="mt-1 text-[12.5px] text-[#8A5B14]">
+          {{ t('import.deposit.notActive') }}
+        </p>
+      }
+    </section>
+
+    <!-- The drop zone. The file input inside it is the keyboard path. -->
+    <section
+      (dragover)="onDragOver($event)"
+      (dragleave)="dragging.set(false)"
+      (drop)="onDrop($event)"
+      [class]="dragging() ? 'border-[#294B8A] bg-[#EEF2F9]' : 'border-[#D7DBE0] bg-[#FBFBFA]'"
+      class="flex flex-col items-center gap-3 rounded-[5px] border-2 border-dashed px-6 py-10 text-center"
+      [class.opacity-50]="!open()"
+    >
+      @if (sending() === null) {
+        <p class="text-sm font-medium text-[#14181D]">{{ t('import.deposit.drop') }}</p>
+        <p class="text-[12.5px] text-[#6C757F]">{{ t('import.deposit.or') }}</p>
+        <label
+          class="inline-flex h-9 cursor-pointer items-center rounded border border-[#294B8A] bg-[#294B8A] px-3.5 text-sm font-medium text-white focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#14181D]"
+          [class.pointer-events-none]="!open()"
+        >
+          {{ t('import.deposit.choose') }}
+          <input
+            #picker
+            type="file"
+            accept=".zip,application/zip"
+            class="sr-only"
+            [disabled]="!open()"
+            (change)="onPick(picker)"
+          />
+        </label>
+      } @else {
+        <p class="text-sm font-medium text-[#14181D]" aria-live="polite">
+          {{ t('import.deposit.sending', { percent: percent() }) }}
+        </p>
+        <progress
+          class="h-2 w-full max-w-sm accent-[#294B8A]"
+          max="100"
+          [value]="percent()"
+        ></progress>
+        <p class="text-[12.5px] text-[#6C757F]">{{ t('import.deposit.keepOpen') }}</p>
+      }
+    </section>
+
+    @if (error(); as e) {
+      <p role="alert" class="text-[13px] text-[#8A241D]">
+        {{ t('import.error.' + e, { max: limits() ? size(limits()!.maxArchiveBytes) : '' }) }}
+      </p>
+    }
+
+    <!-- How files will be grouped (US-07, hints only — RG-09 settles it) -->
+    <section class="flex flex-col gap-3 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+      <h2 class="text-sm font-semibold text-[#14181D]">{{ t('import.grouping.title') }}</h2>
+      <p class="text-[12.5px] leading-relaxed text-[#6C757F]">{{ t('import.grouping.lead') }}</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <figure class="flex flex-col gap-2">
+          <figcaption class="text-[13px] font-medium text-[#14181D]">
+            {{ t('import.grouping.byFolder') }}
+          </figcaption>
+          <pre
+            class="whitespace-pre rounded bg-[#F4F5F7] p-3 font-mono text-xs leading-relaxed text-[#545C66]"
+            >{{ t('import.grouping.folderExample') }}</pre>
+        </figure>
+        <figure class="flex flex-col gap-2">
+          <figcaption class="text-[13px] font-medium text-[#14181D]">
+            {{ t('import.grouping.byPrefix') }}
+          </figcaption>
+          <pre
+            class="whitespace-pre rounded bg-[#F4F5F7] p-3 font-mono text-xs leading-relaxed text-[#545C66]"
+            >{{ t('import.grouping.prefixExample') }}</pre>
+        </figure>
+      </div>
+    </section>
+
+    <!-- The ceilings, as the server applies them -->
+    @if (limits(); as l) {
+      <section class="flex flex-col gap-3 rounded-[5px] border border-[#D7DBE0] bg-white p-5">
+        <h2 class="text-sm font-semibold text-[#14181D]">{{ t('import.limits.title') }}</h2>
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4">
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[#6C757F]">{{ t('import.limits.format') }}</dt>
+            <dd class="font-medium text-[#14181D]">{{ t('import.limits.pdfOnly') }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[#6C757F]">{{ t('import.limits.fileSize') }}</dt>
+            <dd class="font-medium text-[#14181D]">{{ size(l.maxFileSizeBytes) }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[#6C757F]">{{ t('import.limits.fileCount') }}</dt>
+            <dd class="font-medium text-[#14181D]">{{ count(l.maxFileCount) }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[#6C757F]">{{ t('import.limits.archiveSize') }}</dt>
+            <dd class="font-medium text-[#14181D]">{{ size(l.maxArchiveBytes) }}</dd>
+          </div>
+        </dl>
+        <p class="text-[12.5px] leading-relaxed text-[#6C757F]">{{ t('import.limits.note') }}</p>
+      </section>
+    }
+  }
+</main>

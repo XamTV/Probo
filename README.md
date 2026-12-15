@@ -54,7 +54,7 @@ Vérification : `npm run recette` construit tout, démarre l'application et s'y 
 
 ### Comptes de développement
 
-Créés par `npm run db:seed`, mot de passe commun `ProboDemo2026!`.
+Créés par `npm run db:seed`, mot de passe commun `ProboDemo2026!`. Le mot de passe est public : le seed refuse donc toute base qui n'est pas sur la machine (`localhost`), et la production — voir le [plan de sécurisation](docs/securite/plan-securisation.md), A07.
 
 | Identifiant         | Rôle               | Établissement                     |
 | ------------------- | ------------------ | --------------------------------- |
@@ -96,6 +96,7 @@ Il n'existe pas d'inscription : `POST /users` exige une session, qui exige un co
 [Front Angular]
       ↓ API REST (même domaine, /api)
 [NestJS]
+      ↓ 1 job BullMQ par archive : décompression (RG-07)
       ↓ 1 job BullMQ par document
 [Workers]
       ↓
@@ -136,25 +137,27 @@ Les deux locales sont embarquées dans le bundle plutôt que chargées à la dem
 
 Les choix sont arrêtés et justifiés au [journal des décisions](docs/journal-decisions.md). Ils ne sont pas tous installés : une dépendance s'ajoute au [lot](docs/analyse/plan-livraison.md) qui s'en sert, pas avant. L'installer en avance donnerait une bibliothèque inutilisée, dont la version serait à reprendre le jour du premier appel. La colonne d'état dit donc ce qui tourne aujourd'hui.
 
-| Couche           | Technologie                                    | État                            |
-| ---------------- | ---------------------------------------------- | ------------------------------- |
-| Langage          | TypeScript, front et back                      | En place                        |
-| Front            | Angular · Tailwind CSS · Angular CDK           | En place                        |
-| Backend          | NestJS                                         | En place                        |
-| Base de données  | PostgreSQL · Prisma                            | En place                        |
-| File de tâches   | BullMQ · Redis                                 | Redis en place, BullMQ au lot 4 |
-| Validation       | Zod, partagé front et back                     | En place                        |
-| Extraction PDF   | `pdftotext` (poppler) · `tesseract` en secours | Au lot 4                        |
-| IA               | Mistral AI                                     | Au lot 4                        |
-| Export PDF       | pdfmake                                        | Au lot 7                        |
-| Authentification | Argon2 · JWT en cookie httpOnly                | En place                        |
-| i18n             | Transloco — français et anglais                | En place                        |
-| Tests            | Vitest (front, shared) · Jest (API)            | En place                        |
-| Infrastructure   | Docker · GitHub Actions · VPS Scaleway         | Docker et CI en place           |
+| Couche           | Technologie                                    | État                       |
+| ---------------- | ---------------------------------------------- | -------------------------- |
+| Langage          | TypeScript, front et back                      | En place                   |
+| Front            | Angular · Tailwind CSS · Angular CDK           | En place                   |
+| Backend          | NestJS                                         | En place                   |
+| Base de données  | PostgreSQL · Prisma                            | En place                   |
+| File de tâches   | BullMQ · Redis                                 | En place — import au lot 3 |
+| Validation       | Zod, partagé front et back                     | En place                   |
+| Extraction PDF   | `pdftotext` (poppler) · `tesseract` en secours | Au lot 4                   |
+| IA               | Mistral AI                                     | Au lot 4                   |
+| Export PDF       | pdfmake                                        | Au lot 7                   |
+| Authentification | Argon2 · JWT en cookie httpOnly                | En place                   |
+| i18n             | Transloco — français et anglais                | En place                   |
+| Tests            | Vitest (front, shared) · Jest (API)            | En place                   |
+| Infrastructure   | Docker · GitHub Actions · VPS Scaleway         | Docker et CI en place      |
 
 ### Choix de Mistral AI
 
-Mistral est une société française dont les serveurs sont hébergés en Europe. Les données candidats ne quittent jamais l'UE, ce qui élimine le risque lié au Cloud Act américain et simplifie la conformité RGPD pour les établissements clients.
+Mistral est une société française, soumise au RGPD, qui héberge par défaut les données de son API dans l'Union européenne. Les données candidats restent ainsi dans l'Espace économique européen, ce qui simplifie la conformité des établissements clients.
+
+**Ce que ce choix ne garantit pas.** L'inférence de Mistral tourne en partie chez des hébergeurs américains — Microsoft en Suède et en Norvège, Google aux Pays-Bas et en Belgique, CoreWeave dans l'EEE —, d'après sa liste de sous-traitants consultée le 11/11/2026. Des données hébergées en Europe par une société américaine restent exposées au Cloud Act : le risque est réduit, il n'est pas éliminé. La contrainte de souveraineté du [cahier des charges](docs/analyse/cahier-des-charges.md) a été reformulée en conséquence le 11/11/2026 (`Q-09`) : données dans l'EEE, fournisseur européen, entraînement refusé et rétention nulle demandée, exposition au Cloud Act documentée plutôt qu'exclue.
 
 Deux modèles sont utilisés : `mistral-small-latest` pour la classification du type (rapide, économique) et `mistral-large-latest` pour le scoring d'adéquation (précis, justifications de qualité).
 

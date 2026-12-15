@@ -31,6 +31,19 @@ export const routes: Routes = [
     loadComponent: () => import('./campaigns/campaign-settings').then((m) => m.CampaignSettings),
   },
   {
+    // US-07 — the archive deposit, the only way into the product.
+    path: 'campaigns/:id/import',
+    canActivate: [authGuard],
+    loadComponent: () => import('./imports/import-deposit').then((m) => m.ImportDeposit),
+  },
+  {
+    // One address per batch, whatever state it is in: it can be kept open,
+    // closed and reopened while the archive is unpacked.
+    path: 'imports/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./imports/import-batch').then((m) => m.ImportBatch),
+  },
+  {
     path: 'ranking',
     canActivate: [authGuard],
     loadComponent: () => import('./ranking/ranking').then((m) => m.Ranking),

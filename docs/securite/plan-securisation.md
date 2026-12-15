@@ -12,7 +12,7 @@ Les entrées non encore écrites portent le lot qui les produira. Une entrée vi
 | ------------------------------------------- | -------------------------------------------- |
 | A01 — Contrôle d'accès défaillant           | **Écrite** — lot 1                           |
 | A02 — Défaillances cryptographiques         | **Écrite** — lot 1                           |
-| A03 — Injection                             | Lot 3, à la décompression de l'archive       |
+| A03 — Injection                             | **Écrite** — lot 3                           |
 | A04 — Conception non sécurisée              | Lot 4, avec l'analyse et la réconciliation   |
 | A05 — Mauvaise configuration                | Lot 7, au déploiement                        |
 | A06 — Composants vulnérables                | Lot 7, avec la chaîne d'intégration continue |
@@ -49,6 +49,16 @@ Le 404 est ici une **conséquence de la requête**, pas un second contrôle : co
 ### L'authentification est globale, pas opt-in
 
 Le garde est enregistré en `APP_GUARD`. Une route est protégée **sauf si** elle déclare `@Public()`. Oublier le décorateur verrouille une route ; oublier un garde l'aurait ouverte. Le mode de défaillance pointe du bon côté.
+
+### Le volume de documents est cloisonné lui aussi
+
+Une clé de stockage est `{établissement}/{campagne}/{lot}/{uuid}.pdf` : construite par le serveur, à partir d'identifiants qu'il a lui-même produits, et jamais à partir d'un nom fourni par l'utilisateur (Q-08, 11/11/2026).
+
+`StorageService` est le seul code qui touche le volume. Avant toute lecture ou écriture, il vérifie la forme de la clé, puis que son chemin résolu commence par le dossier de **l'établissement de la session**. La base filtre déjà par établissement ; cette garde est une seconde barrière, qui ne dépend pas de la première. Une requête fautive qui remettrait la clé d'un autre client s'arrête là au lieu de servir le fichier.
+
+Les deux contrôles sont nécessaires, et aucun ne suffit seul : la forme arrête `..` et les chemins absolus, le préfixe arrête une clé parfaitement formée qui appartient à quelqu'un d'autre.
+
+**Vérifié** par `apps/api/src/storage/storage.service.spec.ts`, avec une clé forgée vers un autre établissement. Sans la garde de préfixe, c'est exactement ce test qui tombe — essayé exprès.
 
 ### Vérification
 
@@ -89,9 +99,53 @@ Signé en HS256 par un secret lu dans la configuration. Deux garde-fous au déma
 
 ### Données au repos et en transit
 
-Les données candidats ne quittent pas l'Union européenne : Mistral AI est hébergé en Europe, et le stockage est sur le VPS. Ce n'est pas qu'une préférence — c'est ce qui écarte le Cloud Act américain et simplifie la conformité des établissements clients.
+Les données candidats restent dans l'Espace économique européen : le stockage est sur le VPS, et Mistral AI héberge par défaut les données de son API dans l'Union européenne. Cela simplifie la conformité des établissements clients.
+
+**Ce que cette section affirmait à tort jusqu'au 11/11/2026.** Elle disait que ce choix écartait le Cloud Act américain. La liste des sous-traitants de Mistral montre que son inférence tourne en partie chez Microsoft, Google et CoreWeave, sociétés américaines : des données hébergées en Europe par elles restent exposées au Cloud Act. Le risque est réduit, pas écarté. La contrainte de souveraineté du cahier des charges a été reformulée en ce sens le même jour — voir `Q-09`.
+
+**Ce que le compte Mistral doit porter avant le premier document réel** : l'entraînement refusé dans les réglages de confidentialité, et la rétention nulle demandée au support.
 
 **Limite assumée.** Le volume de stockage n'est pas chiffré au repos. Le chiffrement de disque relève de l'hébergeur et sera traité au lot 7, avec le déploiement.
+
+---
+
+## A03 — Injection
+
+L'archive ZIP est le seul canal d'entrée du produit, et chacun de ses octets est choisi par celui qui la dépose — noms d'entrées compris. C'est la seule surface où un contenu entièrement contrôlé par l'utilisateur touche le système de fichiers. RG-07 la ferme ; le code vit dans `apps/api/src/ingestion/`.
+
+### Trois attaques, trois conditions
+
+| Attaque         | Ce qu'elle tente                                                              | Ce qui l'arrête                                                                                            |
+| --------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| _Zip slip_      | Une entrée `../../etc/cron.d/x` écrit hors du répertoire de destination       | Le chemin est **résolu** puis comparé, jamais fouillé à la recherche de `..` ; `\` compte comme séparateur |
+| Lien symbolique | Une entrée `cv.pdf → /etc/passwd`, lue ensuite comme un document              | Le mode Unix de l'entrée est lu : seul un fichier régulier passe                                           |
+| _Zip bomb_      | Quelques kilo-octets qui se décompressent en gigaoctets et saturent le disque | Les octets sont comptés **sur le flux** ; rapport, taille totale et nombre de fichiers interrompent le lot |
+
+### Le nom d'une entrée n'atteint jamais le disque
+
+C'est la défense qui rend les autres moins critiques. Un fichier accepté est écrit sous un UUID tiré par le serveur ; le chemin que l'archive lui donne est **affiché**, jamais utilisé pour le placer. La vérification du chemin détecte donc une attaque pour la signaler — elle n'est pas la seule chose qui se tienne entre l'attaque et le disque.
+
+### Ce que la bibliothèque aurait fait à notre place
+
+`yauzl`, par défaut, valide lui-même les noms : un `../` y lève une erreur qui **ferme toute l'archive**. Le comportement est sûr mais contraire à RG-07, qui veut cette seule entrée refusée et les autres examinées — sans quoi une seule entrée piégée suffirait à faire refuser le lot de 1 200 documents d'un établissement. Les noms sont donc décodés par le code du produit, et les tailles déclarées ne sont jamais crues : une en-tête peut mentir, le flux ne le peut pas.
+
+### « Avant toute écriture », au sens littéral
+
+Une entrée est lue en mémoire — au plus 20 Mo, le plafond par fichier — et n'est écrite qu'une fois toutes les conditions vérifiées, signature PDF comprise. Un fichier refusé n'a donc jamais existé sur le disque, même brièvement. Quand un plafond d'archive est franchi, ce qui avait été écrit est supprimé et aucun document n'est importé.
+
+### Une attaque se journalise, un refus se compte
+
+Les deux refus qui sont des attaques — chemin sortant, entrée non régulière — partent **aussi** au journal d'audit de l'établissement, sous `ARCHIVE_ENTRY_REJECTED`, attribués à l'auteur du dépôt. Les autres refus ne vont qu'à la liste du lot : un `.docx` déposé par erreur n'est pas un incident. Une archive interrompue par un plafond laisse une entrée `BATCH_REJECTED` qui nomme le plafond franchi.
+
+### L'archive elle-même
+
+Elle est écrite **en flux** sur le disque à mesure qu'elle arrive, jamais chargée en mémoire, sous un nom tiré par le serveur et hors du dossier de tout établissement. Le plafond de 3 Go est tenu par la réception elle-même : au-delà, la requête reçoit un 413 avant qu'aucun lot n'existe. Un fichier qui n'est pas un ZIP lisible est refusé à la réception, avec un motif que l'utilisateur peut comprendre. L'archive est supprimée une fois décompressée.
+
+### Vérification
+
+`apps/api/test/import.e2e-spec.ts`, contre la vraie base et le vrai Redis, avec le vrai travailleur : une archive mêlant documents valides, type interdit et chemin sortant ; une bombe de décompression ; un fichier qui n'est pas un ZIP ; une campagne en brouillon ; et les trois routes vues depuis un autre établissement.
+
+`apps/api/src/ingestion/*.spec.ts`, sur des archives **écrites octet par octet** par les tests eux-mêmes : les archives que RG-07 doit refuser sont précisément celles que les outils honnêtes refusent de fabriquer. Trois défenses ont été sabotées une à une — recherche naïve de `..`, nettoyage omis après interruption, rapport calculé sur la taille déclarée — et chaque sabotage fait tomber au moins un test.
 
 ---
 
@@ -123,7 +177,19 @@ Jeton en cookie `httpOnly`, `sameSite=lax`, `secure` en production, douze heures
 
 ### Pas d'inscription libre
 
-Les comptes sont créés par l'administrateur de l'établissement. Il n'y a aucun parcours d'inscription, donc aucune surface d'énumération ni de création automatisée. Un compte créé reçoit un mot de passe aléatoire inutilisable : il n'est pas joignable tant que son parcours d'invitation n'existe pas, ce qui vaut mieux qu'un compte atteignable entre-temps.
+Les comptes sont créés par l'administrateur de l'établissement. Il n'y a aucun parcours d'inscription, donc aucune surface d'énumération ni de création automatisée. Un compte créé n'a **aucune empreinte de mot de passe** : `password_hash` est nullable, et la connexion refuse une ligne qui n'en porte pas (voir A02). Il ne devient joignable que lorsque son titulaire parcourt le lien d'invitation, livré avec le lot 2 et décrit en A02, et choisit lui-même son mot de passe.
+
+### Les comptes de développement ne sortent pas de la machine
+
+Le seed crée des comptes dont le mot de passe est **publié** : dans le README, dans `scripts/recette.sh`, dans le seed lui-même, sur un dépôt public. Le cacher n'apporterait rien. Ce qui compte est l'endroit où ces comptes existent.
+
+Jusqu'au 14/12/2026, le seed refusait seulement `NODE_ENV=production` : une **liste d'interdits**. Une variable absente ou mal orthographiée le laissait écrire ces comptes dans n'importe quelle base. Le scénario réaliste est l'instance de démonstration du jury, peuplée au seed par commodité : un compte administrateur ouvert à quiconque a lu le dépôt.
+
+La garde est désormais une **liste d'autorisations**, dans `apps/api/src/common/seed-guard.ts` : le seed ne s'exécute que contre une base dont l'hôte est `localhost`, `127.0.0.1` ou `::1`, ce que sont le poste, le service de la CI et la recette. Un hôte passé en paramètre (`?host=`), que le pilote PostgreSQL préfère à l'adresse, est refusé. La production reste refusée même sur une base locale.
+
+**Vérifiée.** Treize cas, et chacune des quatre défenses a été sabotée exprès : chaque sabotage fait échouer au moins un test.
+
+**Limite assumée.** Une base distante rendue locale par un tunnel SSH passe la garde. Elle protège de l'oubli, pas d'un geste délibéré. Une instance en ligne se peuple par la commande d'administration de `Q-03`, jamais par le seed.
 
 ---
 
@@ -138,8 +204,6 @@ C'est un bénéfice de sécurité **non recherché** de la réduction de périm�
 ---
 
 ## Entrées à écrire
-
-**A03 — Injection**, au lot 3. La décompression d'archive est la seule surface où un contenu entièrement contrôlé par l'utilisateur touche le système de fichiers : RG-07 porte déjà le confinement du chemin résolu, le rejet des entrées non régulières et les plafonds de décompression.
 
 **A04 — Conception non sécurisée**, au lot 4. Les règles RG-01 à RG-06 et la réconciliation RG-09 sont des choix de conception dictés par le risque : un regroupement erroné corrompt deux scores en silence.
 

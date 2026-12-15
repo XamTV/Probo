@@ -683,3 +683,504 @@ Le vérificateur ne l'attrapait pas : ni `mot`, ni `passe`, ni `oublie` n'étaie
 **Les tests de bout en bout prennent trente secondes de délai, au lieu de cinq.** Le délai par défaut de Jest est dimensionné pour des tests unitaires. Ceux-ci montent une application Nest, parlent à un vrai PostgreSQL et vérifient des empreintes Argon2 — une fonction **à coût mémoire par construction**, donc lente dès que la machine est chargée. Sous charge, trois échecs se sont produits, chaque fois dans un fichier différent et jamais reproductibles à froid. Le code n'était pas en cause : le plafond l'était. Un exécutant de CI est plus lent que le poste, donc le risque y est plus grand, pas moindre.
 
 **Les tests de bout en bout passent aussi à un seul exécutant.** La quatrième suite a fait basculer leur exécution parallèle : quatre applications Nest complètes, chacune hachant des mots de passe en Argon2 — coûteux en mémoire par construction — sur une seule base. Les `beforeAll` ont commencé à expirer, puis une connexion a répondu 404 une fois, sans jamais se reproduire. Mettre `maxWorkers: 1` ne cache pas le problème : ces suites partagent une base et ne gagnent rien à être parallélisées. Les adresses d'essai portent en plus un suffixe propre à l'exécution, pour qu'une exécution interrompue avant son nettoyage n'entre jamais en collision avec la suivante.
+
+---
+
+## 2026-11-06 — Le lot 3 est cadré avant d'être écrit : trois contradictions levées
+
+**Contexte.** Le lot 2 fusionné, le lot 3 — import ZIP, `M-03`, US-07 — paraissait entièrement spécifié : RG-07 porte quatre conditions d'admission et trois contre-mesures nommées, les quatre maquettes d'import existent, et `ImportBatch`, `ImportBatchStatus` et `IdentitySource` sont au schéma depuis le MPD. Une relecture complète des livrables, menée **avant** d'écrire la première ligne, y a trouvé trois points où deux livrables se contredisent, ou bien où aucun ne se prononce.
+
+Les trois auraient été tranchés quand même : par le code, en silence, et découverts à la relecture du dossier — au moment précis où le dossier ne peut plus changer sans que le code change avec lui. C'est le coût qu'un cadrage préalable achète.
+
+### 1. RG-07 confondait deux familles de plafonds
+
+**Le conflit.** L'énoncé disait « Une entrée refusée n'interrompt pas l'import : elle est comptée dans `rejectedFileCount` ». Sa condition 4 englobait pourtant le **rapport de décompression**, et la maquette `ImportRefuse` montre l'inverse exact : archive entière refusée, fichiers déjà extraits supprimés, aucun document importé. US-07 tranchait déjà dans le sens de la maquette — « interrompue en cours d'extraction, sans attendre la fin » — mais l'énoncé de la règle ne le disait pas.
+
+**Options.** (a) Distinguer deux familles de plafonds. (b) Tout refuser par entrée, et refaire les maquettes. (c) Tout ou rien, et renoncer à `rejected_file_count`.
+
+**Décision.** (a).
+
+**Pourquoi.** Les deux familles ne protègent pas de la même chose. Un fichier trop gros, mal typé ou au chemin dangereux est un **accident local** : on l'écarte, on le dit, le reste du lot n'y est pour rien. Une archive dont le contenu décompressé explose est un **piège visant le serveur** : poursuivre, c'est continuer à écrire sur un disque qu'on sait qu'on va saturer. Un refus se compte ; une attaque s'interrompt.
+
+(b) et (c) condamnaient chacune des livrables déjà validés — les quatre maquettes pour l'une, `rejected_file_count` et un critère explicite d'US-07 pour l'autre.
+
+### 2. La liste des entrées refusées n'avait nulle part où vivre
+
+**Le conflit.** Les maquettes `ImportTermine` et `ImportRefuse` affichent un tableau des entrées refusées — chemin dans l'archive, taille, motif, règle citée — et proposent son export en CSV. Le schéma ne porte qu'un entier, `rejected_file_count`. Aucune des deux lectures n'était possible.
+
+**Options.** (a) Une entité dédiée. (b) Le journal d'audit seul, détail en JSON dans `details`. (c) S'en tenir au compteur.
+
+**Décision.** (a).
+
+**Pourquoi.** (b) se heurte à l'**écart n°8** du dossier, qui accepte la colonne JSON libre à une condition écrite noir sur blanc : « le journal n'est jamais interrogé par son contenu, seulement listé et filtré sur ses colonnes typées ». Construire un écran qui interroge `details` retirait sa justification à l'écart au moment même où on s'en servait. (c) contredisait US-07 — « listés à l'écran, jamais ignorés en silence » — et RG-07, qui exige un motif journalisé.
+
+Le compteur `rejected_file_count` **reste** : il sert l'affichage de liste des lots, qui n'a pas à agréger une table pour écrire « 7 entrées refusées ». C'est une dénormalisation assumée, à verser aux écarts MCD/MPD.
+
+Les incidents de sécurité — chemin sortant, entrée non régulière — continuent d'aller **aussi** au journal d'audit sous `ARCHIVE_ENTRY_REJECTED`, qui existe déjà. Les deux écritures ne font pas double emploi : la table sert l'écran du lot, le journal sert la traçabilité de l'établissement, et ils n'ont ni la même durée de vie ni le même lecteur.
+
+### 3. Un fichier sans indice de regroupement n'allait nulle part
+
+**Le conflit.** Au schéma, `document.application_id` est **non nul** et `application.candidate_name` l'est aussi. Un fichier posé à la racine de l'archive, sans sous-dossier ni préfixe exploitable, n'a donc aucune candidature où aller — et aucun livrable ne dit ce qu'il advient de lui.
+
+**Options.** (a) Il crée sa propre candidature, nommée d'après le fichier. (b) RG-07 le refuse, sous une cinquième condition. (c) Une candidature fourre-tout par lot.
+
+**Décision.** (a), avec `identity_source` à `FILENAME`.
+
+**Pourquoi.** US-07 donne déjà au nom de fichier le rôle d'**indice**, « confirmé ou infirmé par l'identité lue dans le contenu ». Un fichier isolé est le cas le plus faible de cet indice, pas un cas différent : la réconciliation du lot 4 le corrigera comme elle corrigera les autres, en lisant le texte, et fusionnera si c'est un doublon.
+
+(b) aurait changé la nature de RG-07, dont les quatre conditions portent toutes sur la **sécurité** et aucune sur la forme de l'archive — refuser un fichier correct parce qu'il est mal rangé n'est pas une décompression défensive. (c) aurait créé une candidature ne correspondant à personne, qui porterait un score agrégé dénué de sens si elle atteignait l'analyse.
+
+> **Caduque le jour même, 06/11/2026.** La décision (a) est **abandonnée**. Elle a été prise sans avoir lu RG-09 jusqu'au bout, et elle réintroduisait mot pour mot un mécanisme que cette règle avait écarté le 03/09/2026 : « l'extension 6a du CU-04 prévoyait "aucun regroupement déductible → une candidature par fichier". À 412 candidatures et 1 248 documents, cela produit 1 248 candidatures d'un document : ce n'est pas une dégradation gracieuse, c'est un **échec silencieux**. »
+>
+> Deux livrables disaient déjà ce qu'il fallait faire, et ni l'un ni l'autre n'avait été consulté : **`CU-04`, extension 8a** — le document est « présenté comme orphelin à la réconciliation, à rattacher à la main » — et la maquette `Reconciliation`, qui montre exactement ce cas, bouton « Écarter du lot » compris.
+>
+> **La sortie retenue est donc celle du dossier, pas une nouvelle :** un document sans indice de regroupement **n'est rattaché à aucune candidature** et attend un arbitrage humain. Aucune règle, aucun identifiant ne change ; c'est la décision du matin qui disparaît.
+>
+> **Ce que ça coûte, et qui n'était pas visible le matin.** `document.application_id` est non nul : un document orphelin n'a aujourd'hui nulle part où exister. Le même mur arrête le bouton « Écarter du lot » de la même maquette. Le point est ouvert, il n'est pas tranché ici.
+>
+> **Comment la faute a été trouvée.** Par la passe d'audit du 06/11, qui a lu RG-09, CU-04 et la maquette ensemble — les trois sources que la décision du matin avait manquées. Une décision prise sur trois livrables lus et un quatrième supposé n'est pas une décision, c'est un pari.
+
+**Conséquences.**
+
+- RG-07 est **réécrite dans son énoncé**, deuxième fois sous ce numéro, annoncée dans sa section « Historique ». Les quatre conditions ne changent pas ; leur effet en cas d'échec se sépare en deux.
+- Une entité d'entrées refusées entre au modèle, avec son énumération de motifs. MCD, MLD, MPD, dictionnaire des données, écarts et migration se font **dans la séance** de l'implémentation, pas avant.
+- US-07 gagne deux critères d'acceptation : le sort d'un fichier sans indice — **voir le renvoi ci-dessus, il n'est pas celui décidé ici** — et la distinction entre refus par entrée et interruption d'archive.
+- Les plafonds annoncés par la maquette `ImportDepot` — PDF seul, 20 Mo par fichier, 500 fichiers, 500 Mo d'archive — et le rapport de × 100 de `ImportRefuse` deviennent les valeurs par défaut des variables `INGESTION_*`. **La taille totale décompressée, quatrième plafond nommé par RG-07, n'a de valeur dans aucun livrable** : elle est enregistrée au registre sous `Q-04`.
+
+---
+
+## 2026-11-06 — Un document peut exister sans candidature
+
+**Contexte.** La passe d'audit du jour a rendu au dossier sa propre réponse sur le fichier sans indice de regroupement : `CU-04` 8a et la maquette `Reconciliation` le présentent comme **orphelin**, à rattacher à la main. Restait le mur que la décision abandonnée du matin contournait sans le voir — `document.application_id` est **non nul**, donc un document non rattaché n'a nulle part où exister.
+
+Le même mur arrête le bouton « Écarter du lot » de cette même maquette : écarter un document, c'est le détacher, et rien ne permet de le détacher.
+
+**Options.** (a) Rendre `application_id` nullable. (b) Une entité d'attente séparée, dont les orphelins sortiraient en devenant des `Document`. (c) Une candidature technique par lot.
+
+**Décision.** (a).
+
+**Pourquoi.** « Importé, pas encore rattaché » est un **état réel du produit**, pas un trou : l'écran de réconciliation existe précisément pour le terminer, et RG-09 exige qu'un regroupement reste explicable et contestable — ce qu'un rattachement arbitraire rend impossible. C'est le raisonnement qui a rendu `password_hash` nullable ce matin, appliqué au même endroit : ce qui n'existe pas ne se remplit pas.
+
+(b) dupliquait les colonnes de `Document` — empreinte, taille, type, clé de stockage — et faisait changer d'identité à un fichier déjà écrit sur disque : deux écritures et deux identifiants pour un même octet. (c) est l'option écartée le matin même, pour une raison inchangée : une candidature qui ne correspond à personne porterait un score agrégé dénué de sens si elle atteignait l'analyse.
+
+**Le cloisonnement ne bouge pas.** `Document` porte `institution_id` en propre, indépendamment de la candidature. Détacher un document ne le fait sortir d'aucun établissement — c'était le point à vérifier avant de rendre la colonne nullable, et il était déjà acquis.
+
+**Conséquences.**
+
+- `document.application_id` devient nullable, avec MCD, MLD, MPD, dictionnaire, écarts et migration **dans la séance** de l'implémentation.
+- La cardinalité `CANDIDATURE → DOCUMENT` est à revoir en même temps que celle de `LOT D'IMPORT → DOCUMENT`, que l'audit a trouvée fausse dans les trois modèles.
+- « Écarter du lot » (US-23, lot 4) est servi par la même colonne : le geste existe désormais au modèle, il reste à l'écrire.
+- Toute lecture qui joint un document à sa candidature doit traiter l'absence de lien. C'est le prix, et il est payé une fois.
+
+---
+
+## 2026-11-06 — La volumétrie de référence est celle du persona, pas celle du cahier des charges
+
+**Contexte.** Trois chiffres incompatibles décrivaient la même chose, et la passe d'audit les a mis côte à côte pour la première fois.
+
+| Où                                                             | Ce qui est écrit                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------- |
+| Maquette `ImportDepot`, `ListeVide`, variables d'environnement | **500 fichiers** par archive                              |
+| Cinq maquettes et RG-09 elle-même                              | **1 248 documents** dans une seule archive                |
+| Cahier des charges, deux fois, dont le critère de réussite n°5 | **200 documents** par lot                                 |
+| `personas.md`, Claire                                          | **400 à 700 candidatures**, trois à cinq fichiers chacune |
+
+Le scénario de référence du dossier est donc **impossible sous les plafonds que le dossier annonce** : 1 248 fichiers dans une archive plafonnée à 500 déclenche, depuis la précision de RG-07 du matin, l'interruption du lot entier.
+
+**Options.** (a) La volumétrie du persona fait foi, les plafonds et le cahier des charges s'alignent. (b) Le plafond de 500 fait foi, on corrige cinq maquettes et RG-09 et on retire la promesse d'US-07. (c) Un plafond réglable par établissement.
+
+**Décision.** (a).
+
+**Pourquoi.** Le rôle d'un plafond est d'arrêter une archive piégée, pas un usage normal. Ce qui arrête une bombe de décompression, ce sont le **rapport** et la **taille totale décompressée** — pas le nombre de fichiers, qui ne protège de rien qu'ils ne protègent déjà. Plafonner à 500 ne durcit donc pas la sécurité : ça rend le produit inutilisable pour la personne à qui il est destiné.
+
+(b) obligeait Claire à découper sa campagne en trois à sept archives, c'est-à-dire exactement « réorganiser ses fichiers » — ce que `personas.md` désigne comme rédhibitoire et qu'US-07 promet d'éviter dans sa première phrase. (c) déplaçait vers l'exploitation un choix qui est d'abord un choix produit, au prix d'une colonne, d'un écran de réglage et d'un cas de test.
+
+**Ce qui se déduit sans supposition.** 700 candidatures × 5 fichiers = **3 500 documents**. Le plafond du nombre de fichiers par archive est porté à **4 000**, qui couvre le haut de la fourchette du persona avec une marge. Le cahier des charges passe de 200 à la volumétrie du persona, critère de réussite n°5 compris.
+
+**Ce qui ne se déduit pas, et qui n'est donc pas tranché ici.** Le plafond de **taille d'archive** reposait sur 500 fichiers ; il est à reprendre. Mais le recalculer demande un **poids moyen de document** qu'aucun livrable n'énonce, et il se heurte à la même inconnue que le plafond de taille totale décompressée : le disque réellement provisionné. Les deux rejoignent `Q-04`.
+
+**Conséquences.**
+
+- Relever la taille d'archive **rend `Q-04` plus urgente, pas moins** : à rapport × 100 inchangé, une archive plus grosse autorise un volume extrait plus grand. La taille totale décompressée devient le dernier garde-fou, et c'est précisément celui qui n'a pas de valeur.
+- RG-07 est inchangée dans son énoncé comme dans ses quatre conditions. Seules des valeurs bougent, et elles vivent dans l'environnement — c'est ce pour quoi elles y avaient été mises.
+- À mettre à jour : les maquettes `ImportDepot` et `ListeVide`, les variables d'environnement, et le cahier des charges.
+
+---
+
+## 2026-11-06 — Ce que le lot 3 écrit en base est arrêté avant d'être codé
+
+**Contexte.** Quatre points du modèle du lot 3 n'étaient fixés par aucun livrable. Aucun n'aurait arrêté le développement : chacun se serait tranché au clavier, en quelques secondes, et serait devenu irréversible à la première migration. C'est la famille de décisions que personne ne se souvient d'avoir prises.
+
+**Les six motifs de refus d'une entrée d'archive.** La maquette `ImportTermine` en affiche six ; RG-07 ne nomme que quatre _conditions_. L'énumération retenue suit la maquette, parce que c'est elle qui dit ce que l'utilisateur lit : `PATH_ESCAPE`, `NOT_REGULAR_FILE`, `FORBIDDEN_TYPE`, `SYSTEM_ENTRY`, `FILE_TOO_LARGE`, `ARCHIVE_LIMIT`.
+
+Deux remarques la rendent lisible. `SYSTEM_ENTRY` est attrapée par la **même condition** que `FORBIDDEN_TYPE` — un fichier AppleDouble n'est pas un PDF quoi qu'en dise son nom, ce qui est exactement la thèse du produit — mais garde son libellé : dire « entrée système, sans contenu exploitable » vaut mieux que « type réel hors liste blanche » pour un `._cv.pdf` que l'utilisateur n'a pas créé. Et `ARCHIVE_LIMIT` est la seule qui **ne se compte pas** : elle fait échouer le lot entier, conformément aux deux familles de plafonds distinguées le matin même.
+
+`PATH_ESCAPE` et `NOT_REGULAR_FILE` sont les deux incidents de sécurité : ils partent **aussi** au journal d'audit sous `ARCHIVE_ENTRY_REJECTED`, comme la maquette le montre en les surlignant.
+
+**`original_filename` porte le chemin dans l'archive**, pas le nom de base — `dubois_marie/cv.pdf`. La décision était quasiment forcée et c'est ce qui la rendait dangereuse : rien ne la signalait, et aucune autre colonne ne porte le chemin. `IdentitySource.FOLDER` affirme qu'un regroupement vient d'un sous-dossier ; sans le chemin, cette affirmation devient invérifiable **dès l'`INSERT`, définitivement**, et RG-09 exige qu'un regroupement reste explicable et contestable après coup. Une colonne de plus pour le nom de base a été écartée : il se déduit du chemin, l'inverse est faux.
+
+**`RUNNING` se scinde.** Il couvrait indistinctement la décompression et l'analyse, alors que `ImportEnCours` affiche trois phases avec des états propres. Reconstituer « décompression terminée » depuis `file_count > 0` est une déduction qu'aucun livrable ne porte, et qui casse au premier lot dont toutes les entrées sont refusées — lot qui a zéro document et n'est pourtant pas en cours. Les valeurs suivent les phases de la maquette.
+
+**`mime_type` est supprimée.** RG-07 n'admet que le PDF et `ImportDepot` l'annonce avant le dépôt : la colonne vaudrait `application/pdf` sur toutes les lignes. C'est le cas que vise la règle du dépôt sur les colonnes sans information, et son corollaire s'applique tel quel — réintroduire coûte une migration, mentir au jury coûte plus cher. Le type réel reste **vérifié** à la décompression par la condition 3 ; on cesse seulement de stocker un résultat constant.
+
+**Conséquences.** Une énumération et une suppression de colonne entrent au modèle, avec MCD, MLD, MPD, dictionnaire, écarts et migration **dans la séance** de l'implémentation. La description de `original_filename` au dictionnaire est à préciser : c'est elle qui était ambiguë, pas la colonne.
+
+---
+
+## 2026-11-06 — Les maquettes cessent de promettre ce que le produit n'a pas
+
+**Contexte.** Ce matin, un lien « Mot de passe oublié » qui pointait vers un écran inexistant a été retiré de l'écran de connexion. La passe d'audit de l'après-midi en a trouvé **cinq autres cas**, tous construits pareil : une maquette offre un geste, et aucun `M-xx`, aucune US, aucun cas d'utilisation ne le porte.
+
+| Ce qui était promis                                     | Où                                         | Ce que le périmètre en dit                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Bouton « Interrompre »                                  | `ImportEnCours`, `AnalyseEnCours`          | Rien. RG-07 ne connaît qu'une interruption **système**, déclenchée par un plafond                                            |
+| « relancez l'analyse depuis la fiche du lot »           | `ConfigCampagne`, `Referentiel`            | `C-04`, « pourrait être fait — uniquement si tout le reste est terminé ». L'écran cité n'existe dans aucune des 19 maquettes |
+| « Signaler une analyse erronée »                        | `DetailDocument`, `DetailDocumentAtypique` | RG-10 ne couvre que la contestation d'un document **atypique**, « rien de plus »                                             |
+| Export CSV du journal d'audit                           | `JournalAudit`                             | US-21 ne porte que la consultation                                                                                           |
+| Télécharger le rapport d'import (CSV)                   | `ImportTermine`                            | Aucun `M-xx`. `M-13` porte l'export CSV **du classement**, pas celui d'une liste de rejets                                   |
+| « l'utilisateur est prévenu quand le fichier est prêt » | US-18                                      | Le seul canal documenté est `C-03`, et le produit revendique de n'envoyer aucun courriel                                     |
+
+**Options.** (a) Retirer les cinq. (b) Les porter au périmètre, avec un `M-xx` et une US chacune. (c) Les examiner une par une.
+
+**Décision.** (a), pour les quatre premières. La cinquième est d'une autre nature et est traitée à part.
+
+**Pourquoi.** La règle du dépôt ne laisse pas de marge : il ne revendique aucune capacité qu'il n'a pas. Une maquette est la **spécification** d'un écran, pas une esquisse d'intention : ce qu'elle montre sera implémenté par quelqu'un qui ne relira pas le périmètre. Deux de ces gestes — interrompre un lot, relancer une analyse — touchent la file de traitement, c'est-à-dire la partie la plus coûteuse à modifier, et ils seraient arrivés dans le lot 6 sans qu'aucune décision n'ait été prise.
+
+(b) ajoutait cinq fonctionnalités à quatre mois du gel. (c) a été écartée parce que les cinq relèvent du même défaut, et que les examiner séparément revenait à rediscuter cinq fois la même règle.
+
+**La cinquième n'est pas un bouton, c'est un critère d'acceptation.** US-18 exige que l'utilisateur soit prévenu quand son PDF est prêt. Le retirer amputerait une US du périmètre « doit être fait » ; le garder sans canal serait le mensonge que cette entrée corrige. Il est donc **rattaché à `Q-05`**, qui tranche le mécanisme d'avancement : le canal qui portera la progression d'un lot portera aussi cette notification, et c'est une raison de plus de trancher Q-05 au lot 3 plutôt qu'au lot 7.
+
+**Ce qui n'est pas retiré, et pourquoi c'est dit ici.** L'avertissement « un changement de référentiel ne réévalue pas l'existant » reste : il est exact et utile. C'est la promesse de relance qui saute, pas l'information. De même, « Contredire un verdict » reste sur l'écran du document atypique — c'est US-24 sous `M-18`, au périmètre.
+
+**Trouvé en corrigeant, et c'est le plus instructif.** Le cinquième cas est de mon fait, daté du matin même : en précisant US-07 d'après la maquette `ImportTermine`, j'y ai écrit que la liste des entrées refusées « s'exporte en CSV » — sans vérifier qu'aucun `M-xx` ne le porte. La promesse a donc traversé la maquette **puis la user story**, en quelques heures, pendant une séance consacrée à traquer ce défaut précis. Recopier une maquette dans une US sans passer par le périmètre est le chemin le plus court pour élargir celui-ci sans le dire.
+
+**Conséquences.** Huit maquettes modifiées, et un critère d'acceptation retiré d'US-07. Si l'une de ces capacités revient en v2, elle repart d'un `M-xx` et d'une US, pas d'un bouton déjà dessiné.
+
+---
+
+## 2026-11-06 — Le modèle porte ce que les écrans montrent, et rien de plus
+
+**Contexte.** Deux données affichées par les maquettes n'avaient aucune colonne, et le remède naïf aurait été le même dans les deux cas : l'écrire dans une chaîne libre, ou l'ajouter plus tard.
+
+**Les trois nombres d'une archive refusée.** `ImportRefuse` affiche « 42 Mo », « Extrait avant interruption 6,1 Go » et « Rapport constaté × 148 », et le journal d'audit réaffiche le même rapport. Le lot ne porte qu'`error_message`, une chaîne libre.
+
+Les y encoder revenait à envoyer **des valeurs brutes à l'écran**, ce que la règle de traduction interdit — c'est exactement le défaut que la mise en énumération d'`AuditAction` avait corrigé le 05/10 — et à interdire de les réafficher séparément, comme la maquette les montre. Le lot gagne donc trois colonnes, nullables : seul un lot interrompu les porte. `error_message` redevient ce qu'il doit être, du diagnostic.
+
+Écarté : porter les trois nombres dans `audit_entry.details`. L'écart n°8 justifie cette colonne JSON par le fait que « le journal n'est jamais interrogé par son contenu » — s'en servir pour alimenter un écran retirait sa justification à l'écart au moment même où on l'invoquait. C'est l'argument déjà retenu le matin pour la table des entrées refusées.
+
+**Le nombre de pages d'un document.** Quatre écrans du lot 6 l'affichent. Il n'est connu qu'à l'**ouverture du PDF**, donc à l'extraction du lot 4 — où le fichier est déjà ouvert et où le relever ne coûte rien.
+
+La colonne est donc ajoutée **au lot 4**, trois lots avant d'être affichée. C'est inhabituel et c'est délibéré : l'ajouter au lot 6 obligerait à relire tous les fichiers du dépôt pour remplir le passé, ou à vivre avec une colonne vide sur tout le stock existant. C'est le raisonnement qui a fait stocker `sha256` dès le premier jour.
+
+**Ce que ces deux décisions ont en commun.** Dans les deux cas, l'option paresseuse ne coûtait rien **au moment où on la prenait**, et tout plus tard : une chaîne libre se relit mal et une colonne tardive se remplit mal. Les deux auraient été prises au clavier sans que personne n'ait à les défendre.
+
+**Conséquences.** Trois colonnes sur le lot d'import, une sur le document, avec MCD, MLD, MPD, dictionnaire, écarts et migration **dans la séance** de l'implémentation — au lot 3 pour les trois premières, au lot 4 pour la quatrième.
+
+---
+
+## 2026-11-11 — Le lot 3 a ses trois réponses : stockage, plafonds, avancement
+
+**Contexte.** Le cadrage du 06/11/2026 a enregistré trois questions à échéance « lot 3 » et a dit lui-même que la première arrêterait le lot à sa première écriture sur disque. Elles sont tranchées ensemble, avant la migration, parce qu'aucune ne se décide bien au clavier : la première se grave dans les clés stockées en base, la deuxième dans les tests de RG-07, la troisième dans la forme des routes.
+
+### `Q-08` — Les clés de stockage portent l'établissement
+
+**Options.** (a) Une clé à plat, `{uuid}.{ext}`. (b) Une clé préfixée par l'établissement, `{institutionId}/{campaignId}/{batchId}/{uuid}.{ext}`.
+
+**Décision.** (b). La clé est **toujours construite par le serveur** ; le nom d'origine du fichier n'entre jamais dans un chemin — il vit dans `original_filename`, qui porte le chemin dans l'archive depuis l'entrée du 06/11/2026. Le service de stockage résout le chemin complet et refuse toute lecture ou écriture dont le résultat ne commence pas par `STORAGE_DIR/{institutionId de la session}/`.
+
+**Pourquoi.** Avec (a), deux établissements ne sont séparés que par le filtre sur `institution_id` : une requête fautive suffit à servir le fichier d'un autre client. Avec (b), la même faute se heurte à une seconde barrière, indépendante de la base. Le préfixe donne aussi gratuitement ce que (a) rendrait coûteux : supprimer, sauvegarder ou restaurer un établissement revient à traiter un dossier. Le nom d'origine est exclu parce qu'il est fourni par l'utilisateur — c'est précisément l'entrée que RG-07 traite comme hostile.
+
+**Conséquences.** Le service de stockage est le seul à toucher le volume, et sa garde de préfixe est testée avec une clé forgée qui pointe vers un autre établissement. Le plan de sécurisation gagne l'entrée correspondante sous A01 quand le code existe.
+
+### `Q-04` — 3 Go d'archive, 4 Go extraits
+
+**Options.** (a) 2 Go d'archive et 2 Go extraits. (b) 3 Go et 4 Go. (c) 5 Go et 8 Go.
+
+**Décision.** (b) : `INGESTION_MAX_ARCHIVE_SIZE_MB=3072` et `INGESTION_MAX_EXTRACTED_SIZE_MB=4096`. Les 20 Mo par fichier, les 4 000 fichiers et le rapport de × 100 sont inchangés.
+
+**Pourquoi.** Le poids moyen d'un document qu'aucun livrable n'énonçait est **posé à 1 Mo**, et c'est une hypothèse, dite comme telle : un CV ou une lettre en PDF pèse quelques centaines de kilo-octets, mais un relevé de notes scanné en pèse plusieurs. 4 000 fichiers à 1 Mo donnent 4 Go. Un PDF se compresse mal ; l'archive pèse donc à peu près ce qu'elle contient, et 3 Go couvrent les 3 500 documents du haut de la fourchette du persona. (a) aurait refusé le lot de Claire dès que ses documents seraient lourds, ce que l'entrée du 06/11/2026 sur la volumétrie a précisément écarté. (c) aurait laissé passer un volume que le disque visé ne justifie pas.
+
+**Conséquences.**
+
+- L'archive est **écrite en flux sur le disque, jamais chargée en mémoire** : à 3 Go, c'est une contrainte de l'implémentation, pas une optimisation.
+- Le volume du VPS doit offrir au moins **50 Go** : une dizaine de lots maximaux en rétention de 90 jours, plus la marge d'un lot en cours de décompression. C'est porté au diagramme de déploiement.
+- La maquette `ImportDepot` annonce 3 Go. La taille extraite n'y est pas affichée : un utilisateur ne peut pas la mesurer avant le dépôt, et l'annoncer ne l'aiderait à rien.
+- Si une campagne réelle mesure un poids moyen sensiblement différent, les deux valeurs bougent dans l'environnement, sans redéploiement — c'est ce pour quoi elles y sont.
+
+### `Q-05` — SSE, et une estimation calculée au rythme observé
+
+**Options.** (a) Scrutation périodique. (b) Server-Sent Events. (c) WebSocket.
+
+**Décision.** (b). Le navigateur ouvre un flux `text/event-stream` sur le lot ; le serveur y pousse la phase et les compteurs à chaque document traité. À l'ouverture, le flux commence par l'état complet du lot : fermer l'écran puis le rouvrir ne perd rien, comme les maquettes le promettent.
+
+**Pourquoi.** Le besoin est **unidirectionnel** — le serveur informe, le navigateur ne répond pas —, ce qui écarte (c) et le protocole qu'il faudrait maintenir des deux côtés. SSE reste du HTTP : la session voyage déjà dans un cookie `httpOnly` sur la même origine, que `EventSource` transmet sans rien ajouter, et la garde d'authentification s'applique telle quelle. (a) était plus simple à déployer, mais aurait interrogé la base toutes les deux secondes par écran ouvert pour un lot qui avance par à-coups.
+
+**L'estimation de durée** se calcule **dans le navigateur**, au rythme observé sur les derniers documents traités : temps écoulé rapporté au nombre de documents, multiplié par le nombre restant. Elle n'apparaît qu'après quelques événements, et c'est honnête : avant, il n'y a rien à mesurer. Cette définition ne demande **aucune colonne** — en particulier pas `duration_ms` ni les jetons, que l'écart n°6 justifie par le fait qu'ils ne participent à aucune règle. L'écart reste exact, et l'estimation reste sur les maquettes `ImportEnCours` et `AnalyseEnCours`.
+
+**Conséquences.**
+
+- **Le proxy du lot 7** doit laisser vivre une connexion sans données : délai d'inactivité relevé et mise en mémoire tampon désactivée sur la route du flux. Le serveur envoie un commentaire de maintien à intervalle régulier. C'est porté au diagramme de déploiement.
+- Le front gère la reconnexion d'`EventSource`, qui est native, et relit l'état complet à chaque reconnexion.
+- **US-18** reçoit son canal : la notification « le fichier est prêt » passera par ce même mécanisme au lot 7, comme l'entrée du 06/11/2026 le prévoyait.
+
+---
+
+## 2026-11-11 — Un lot interrompu dit quel plafond l'a arrêté
+
+**Contexte.** L'entrée du 06/11/2026 a donné au lot trois colonnes pour l'écran `ImportRefuse` : taille de l'archive, volume extrait avant l'interruption, rapport constaté. En écrivant la migration, il est apparu qu'aucune ne dit **lequel** des trois plafonds d'archive de RG-07 a été franchi. La maquette ne montre que le cas du rapport, mais le nombre de fichiers et la taille totale décompressée interrompent le lot de la même façon, et l'écran doit dire lequel.
+
+**Options.** (a) Une quatrième colonne, énumérée. (b) Le déduire à la lecture en comparant les trois mesures aux plafonds. (c) L'écrire dans `error_message`.
+
+**Décision.** (a) : `import_batch.archive_limit`, de type `archive_limit` — `FILE_COUNT`, `EXTRACTED_SIZE`, `DECOMPRESSION_RATIO`.
+
+**Pourquoi.** (b) compare une mesure passée à un plafond présent : les plafonds vivent dans l'environnement précisément pour bouger sans redéploiement, et un lot refusé en novembre changerait de motif affiché le jour où un plafond est relevé. (c) envoie une valeur brute à l'écran, ce que l'entrée du 06/11/2026 vient d'écarter pour les trois mesures voisines — `error_message` redevient du diagnostic, jamais affiché.
+
+**Conséquences.** La colonne entre dans la migration `import_phases_and_rejected_entries`, avec les autres décisions du 06/11/2026 sur le modèle du lot 3. MCD, MLD, MPD, dictionnaire et écarts suivent dans la même séance ; l'écart n°12 consigne le compteur d'entrées refusées, dénormalisé depuis la nouvelle table.
+
+---
+
+## 2026-11-11 — Ce que « sous-dossier » et « préfixe » veulent dire
+
+**Contexte.** US-07 et `CU-04` font du sous-dossier et du préfixe du nom de fichier des **indices** de regroupement, que l'identité lue au lot 4 confirme ou infirme (RG-09). Aucun livrable ne dit ce qu'est un sous-dossier quand toute l'archive est rangée sous un dossier unique, ni ce qu'est le préfixe de `dubois_marie_lettre_motivation.pdf`. Le code les aurait définis en silence.
+
+**Décision.** Trois règles, dans `apps/api/src/ingestion/grouping.ts`.
+
+1. **Le dossier qui enveloppe toute l'archive ne nomme personne.** Zipper un dossier `candidatures_2026/` le place devant chaque chemin ; il est ignoré, et le sous-dossier qui compte est le premier qui distingue des fichiers entre eux.
+2. **Le préfixe est le nom privé de son dernier mot**, et un préfixe se rattache au plus court qu'il prolonge mot pour mot — sans quoi `dubois_marie_cv` et `dubois_marie_lettre_motivation` feraient deux candidats.
+3. **Un préfixe n'est un indice que s'il est partagé.** Seul, `scan_001` ou `CV_final` ne désigne personne : le fichier est orphelin, et attend un rattachement humain (`CU-04` 8a).
+
+**Pourquoi la troisième.** C'est elle qui tient la promesse de RG-09. Grouper un préfixe isolé reviendrait à créer une candidature par fichier dès que les noms sont tous différents — exactement l'échec silencieux que la règle a écarté le 03/09/2026.
+
+**Ce que ces règles font mal, et qui est accepté.** Une archive d'un seul candidat rangée sous son nom perd l'indice de dossier : le dossier enveloppe tout, il est ignoré, et des fichiers nommés `cv.pdf` et `lettre.pdf` deviennent orphelins. Inversement, cinquante fichiers `document_N.pdf` partagent le préfixe `document` et sont proposés comme un seul candidat. Les deux erreurs sont **visibles** — des orphelins à rattacher, une candidature dont les identités lues se contredisent — et la réconciliation du lot 4 existe pour les rattraper. Une heuristique plus fine se tromperait autrement, sans être plus vraie : la seule autorité est le texte.
+
+---
+
+## 2026-11-11 — La file d'import tient sur BullMQ 5 et `@nestjs/bullmq` 11
+
+**Contexte.** BullMQ est au choix de stack depuis le 15/08/2026 ; le lot 3 est le premier à l'installer. `npm install` donne les dernières versions : BullMQ 6 et `@nestjs/bullmq` 12, que leurs plages de pairs déclarent compatibles avec Nest 11.
+
+**Ce que les plages de pairs ne disaient pas.** BullMQ 6 rend son client Redis **facultatif** — il sait aussi parler à PostgreSQL — et ne l'installe plus : la connexion échouait au typage, faute d'`ioredis`. `@nestjs/bullmq` 12 n'est publié **qu'en ESM** : l'application démarrait, Node sachant charger un module ESM depuis CommonJS, et les tests de bout en bout passaient, parce qu'ils tournent sous `--experimental-vm-modules`. Le premier test unitaire qui touchait au module a échoué sur `export`, que Jest en CommonJS ne sait pas lire.
+
+**Options.** (a) Les dernières versions, et un Jest reconfiguré pour l'ESM. (b) BullMQ 5 et `@nestjs/bullmq` 11, tous deux en CommonJS.
+
+**Décision.** (b) : `bullmq` 5.81, qui embarque `ioredis`, et `@nestjs/bullmq` 11.0.5.
+
+**Pourquoi.** (a) déplaçait toute la suite de l'API sous un drapeau expérimental pour une seule dépendance, et ajoutait une couche de moteurs interchangeables dont le produit n'a pas l'usage. Le piège est celui que le cadre du projet nomme déjà — vérifier le format de module avant d'ajouter un paquet — et il a été vu par un test, pas par une lecture : la plage de pairs était exacte, c'est le format qui ne l'était pas.
+
+**Conséquences.** Une montée de version de ces deux paquets se fera ensemble, et après vérification de leur format. La CI gagne un service Redis : l'application ne démarre plus sans lui.
+
+---
+
+## 2026-11-11 — Le premier administrateur d'un établissement naît d'une commande, pas d'une inscription
+
+**Contexte.** `Q-03` : `POST /users` exige une session, qui exige un compte, et le seed refuse de s'exécuter en production. Un établissement client n'a donc aucune porte d'entrée — c'était la seule question ouverte qui bloquait un usage réel du produit. Elle est tranchée avant son échéance, parce que l'une des deux réponses changeait le périmètre, et le périmètre est cité partout.
+
+**Options.** (a) Un `M-xx` d'inscription ou d'onboarding, avec ses user stories, ses cas d'utilisation et ses maquettes. (b) Une commande d'administration lancée sur le serveur.
+
+**Décision.** (b). Une seule commande, lancée dans le conteneur de l'API : elle crée l'établissement **et** son premier administrateur, affiche le lien d'invitation du lot 2 — aucun mot de passe n'est saisi ni affiché —, refuse si l'adresse existe déjà, et inscrit l'opération au journal d'audit. Le seed de développement passe par la même logique, pour qu'un seul chemin crée un établissement.
+
+**Pourquoi.** Probo se vend à des établissements : en ouvrir un est un acte commercial, pas un parcours en libre-service. (a) aurait ajouté un écran public, sa protection contre les inscriptions abusives et un parcours de vérification, pour un événement qui arrive une fois par client. (b) réutilise le jeton d'invitation existant, et laisse au mot de passe le seul chemin qu'il a déjà : celui où l'utilisateur le choisit lui-même.
+
+**Conséquences.**
+
+- Aucun ajout de périmètre.
+- `AuditAction` gagne une valeur ; les documents qui citent l'énumération suivent dans la séance du code.
+- Le diagramme de déploiement et le plan de sécurisation portent la commande **quand elle existe** : qui peut la lancer — quiconque a un accès au serveur —, et où elle laisse sa trace.
+- Implémentation sur une branche dédiée, après la fusion du lot 3 : elle n'a rien à faire dans la pull request de l'import.
+
+---
+
+## 2026-11-11 — Un verdict rendu sans le modèle n'a pas de version de prompt
+
+**Contexte.** `Q-07` : `document_analysis.prompt_version` est obligatoire, et RG-03 veut qu'un document illisible soit marqué atypique sans aucun appel au modèle — verdict qui vit dans la même table. La question bloquait la première écriture d'un verdict au lot 4. Contrairement à `Q-01` et `Q-06`, elle ne demandait aucune mesure.
+
+**Options.** (a) Une valeur conventionnelle, `none` ou `rg-03`. (b) Une colonne nullable. (c) Sortir le verdict de RG-03 de `document_analysis`.
+
+**Décision.** (b), **tenue par une contrainte `CHECK`** : `prompt_version` est nulle si et seulement si `atypical_reason` vaut `UNREADABLE`.
+
+**Pourquoi.** (a) écrit qu'un prompt a servi alors qu'aucun n'a servi : la colonne existe pour expliquer un score (écart n°5), et elle mentirait sur le seul cas où il n'y a rien à expliquer. (c) touche le MCD pour un cas unique. Une nullabilité seule affaiblissait la traçabilité — un oubli d'écriture aurait ressemblé à un document illisible. La contrainte rend le null **informatif** : il dit qu'aucun appel n'a eu lieu, et c'est la base qui le garantit, pas la discipline du code.
+
+**Conséquences.** Migration au lot 4, avec MCD, MLD, MPD, dictionnaire et écarts dans la même séance. Prisma ne déclare pas de `CHECK` dans le schéma : la contrainte s'écrit dans le SQL de la migration, ce qui en fait un écart MPD à consigner. Elle se teste sous RG-03 — un verdict illisible porté avec une version, ou un verdict du modèle sans version, est refusé par la base.
+
+---
+
+## 2026-11-11 — Le jeu d'essai : du réel sous consentement hors du dépôt, du synthétique dedans
+
+**Contexte.** `docs/README.md` prévoyait « 40 documents réels annotés » dans `tests/jeu-essai/`. Deux faits rendaient ce plan impossible tel quel. Le dépôt `XamTV/Probo` est **public** : un CV réel versionné y serait publié, et l'historique git le garderait après sa suppression. Et ces documents partent chez Mistral : ce sont des données personnelles confiées à un sous-traitant, pour un usage que leurs auteurs doivent connaître. `Q-01` et `Q-06` attendent ce jeu d'essai, qui n'est pas constitué.
+
+**Options.** Pour la provenance : (a) des documents réels sous consentement écrit, (b) des documents synthétiques, (c) des documents anonymisés obtenus d'une école. Pour le stockage du réel : (a) hors de git, dans un dossier ignoré, (b) un dépôt privé séparé, (c) rendre `Probo` privé.
+
+**Décision.**
+
+- **Provenance : réel et synthétique.** Une vingtaine de documents réels, sous consentement écrit, pour ce que le synthétique ne sait pas imiter — classer un type, lire un nom. Une vingtaine de synthétiques, pour les atypiques fabriqués exprès : scan sans couche texte, portfolio rangé comme CV, homonymes.
+- **Le réel ne touche jamais git.** Il vit dans `tests/jeu-essai/reels/`, ignoré. Seuls les synthétiques et les annotations sont versionnés.
+- **Les annotations sont pseudonymisées.** Pour RG-09, la vérité terrain d'un document réel est **le nom de son auteur** : le fichier versionné ne porte qu'un pseudonyme et le type attendu, et la correspondance reste locale, avec les documents.
+- **Le consentement couvre** l'analyse par Mistral, les mesures, et la suppression au 15/04/2027. **Pas l'affichage** : la démonstration de soutenance n'utilise que des synthétiques.
+- **Les mesures sont rejouables** : un script d'évaluation dans `scripts/`, au lot 4, hors CI parce que chaque passage coûte des appels Mistral.
+- **Constitution pendant le lot 3**, avec une grille d'annotation écrite avant de lire la moindre sortie du modèle.
+
+**Pourquoi.** La troisième provenance dépendait d'un tiers sans calendrier. Le synthétique seul aurait mesuré le modèle sur des documents écrits pour lui ressembler. Rendre le dépôt privé aurait retiré au jury la vue sur la méthode — l'historique, les pull requests, la CI — pour protéger vingt fichiers qu'il suffit de ne pas versionner ; le dépôt séparé ajoutait une seconde chose à tenir pour le même résultat.
+
+**Conséquences.**
+
+- `.gitignore` écarte `tests/jeu-essai/reels/`, et `coherence.test.ts` échoue si le chemin cesse d'être ignoré, ou si un fichier y est suivi malgré tout : un `git add -f` passe la règle d'ignorance, pas le test. Éprouvé en le faisant échouer exprès, il a produit son défaut du jour : `git ls-files` échappe les chemins accentués entre guillemets, et un fichier forcé nommé avec un accent — le cas ordinaire d'un CV français — passait. Il lit désormais l'index avec `-z`.
+- `docs/securite/rgpd.md`, encore à produire, porte le consentement, la rétention appliquée par l'API Mistral et la date de suppression.
+- **Aucun document réel ne part chez Mistral avant que l'entraînement soit désactivé sur le compte.** L'avenant de traitement des données de Mistral l'autorise à entraîner ses modèles sur les données reçues « unless Customer is or has opted-out of training », et cet avenant prévaut sur les conditions générales, qui disent l'inverse. Le consentement ne peut pas promettre ce que le compte n'a pas réglé. Voir [`soutenance/preparation.md`](soutenance/preparation.md).
+- `Q-01` et `Q-06` reçoivent leur règle de décision avant la mesure : voir l'entrée suivante.
+
+---
+
+## 2026-11-11 — Les critères de `Q-01` et `Q-06` sont écrits avant la mesure
+
+**Contexte.** Les deux questions attendent des mesures sur le jeu d'essai. Un critère choisi après avoir vu les chiffres peut justifier n'importe quelle décision, et la mesure ne prouve alors plus rien.
+
+**Options.** (a) Écrire maintenant, au registre, la règle qui tranchera chacune. (b) Trancher au vu des résultats.
+
+**Décision.** (a).
+
+- **`Q-01`** : l'extraction d'identité greffée sur l'appel de niveau 1 est retenue si, sur l'ensemble du jeu d'essai, elle ne classe mal **pas plus d'un document de plus** qu'un niveau 1 seul, **et** si l'identité lue est fausse sur **au plus deux** documents réels. Sinon, un appel dédié.
+- **`Q-06`** : le seuil d'identité est le plus bas qui envoie à la réconciliation **toutes** les identités fausses du jeu d'essai, réelles et synthétiques. Il est indépendant de `confidence_threshold`, que RG-01 réserve à la classification du type ; sa forme — constante partagée ou réglage de campagne — se décide avec sa valeur.
+
+**Les critères se comptent en documents, pas en pourcentages.** Une première rédaction, le même jour, disait « pas plus de 2 points de perte » et « 90 % d'identités justes ». Sur une quarantaine de documents, un seul document mal classé pèse 2,5 points : le premier critère se serait déclenché sur une unique erreur, et le second habillait « deux erreurs sur vingt » d'une précision qu'il n'a pas. Écrire le nombre de documents dit exactement ce que l'effectif permet de conclure.
+
+**Pourquoi.** Les valeurs sont discutables ; leur antériorité ne l'est pas. Pour `Q-06`, le critère suit l'asymétrie que RG-09 a posée le 03/09/2026 : un arbitrage humain de trop coûte une minute, un regroupement faux corrompt deux scores en silence.
+
+**Conséquences.**
+
+- Une valeur ne bouge plus une fois la mesure lancée ; si elle doit bouger, c'est une nouvelle entrée, datée, qui dit pourquoi.
+- **Le jeu synthétique fabrique au moins cinq identités piégées** — homonymes, nom absent du texte, deux noms dans un même document. Une vingtaine de documents réels n'en contiendra qu'une ou deux, et un seuil calé sur un ou deux points ne mesure rien.
+- Les résultats sont présentés avec leur effectif, jamais seuls.
+
+---
+
+## 2026-11-11 — M-12 ne se coupe pas, et le calendrier a deux points de contrôle
+
+**Contexte.** Le plan de livraison faisait du lot 7 le premier coupé si le calendrier dérapait. Le lot 7 porte pourtant M-12 — purge à 90 jours et journal d'audit —, que le README présente comme acquis et que le RGPD impose à un produit qui traite des CV. Et aucune date ne disait quand couper : la décision aurait été prise en février, sous pression, au moment où elle coûte le plus.
+
+**Options.** (a) Garder le lot 7 coupable en bloc. (b) Le séparer : M-12 hors d'atteinte, les exports M-13 et M-15 en variable d'ajustement, avec des dates de bascule fixées maintenant.
+
+**Décision.** (b), avec deux points de contrôle :
+
+- **18/01/2027** — le lot 4 est fusionné. Sinon, M-13 et M-15 sont coupés d'office.
+- **15/02/2027** — le lot 5 est fusionné. Sinon, le lot 6 ne livre que les écrans dont la démonstration a besoin.
+
+**Pourquoi.** Couper la purge devant un jury attentif au RGPD, sur des candidatures, aurait été la pire économie possible : l'obligation et l'argument commercial tiennent dans la même ligne. Les exports, eux, laissent un produit complet — le classement se consulte à l'écran. Une date fixée en novembre se respecte ; une décision prise en février se négocie avec soi-même.
+
+**Conséquences.** `plan-livraison.md` porte les deux dates, et `perimetre.md` dit quels « doit être fait » tombent au premier point. Couper reste un changement de périmètre : il s'inscrit au journal à sa date, et M-13 et M-15 rejoignent alors la table des reports avec leur motif.
+
+---
+
+## 2026-11-11 — Le cahier de recettes grandit avec chaque lot
+
+**Contexte.** Le plan de tests et le cahier de recettes étaient « à produire », dans le mois de durcissement. Trois lots sont écrits, et aucune recette.
+
+**Options.** (a) Les écrire au gel, d'un bloc. (b) Chaque lot ajoute les recettes de ses user stories.
+
+**Décision.** (b). Le cahier se dérive des critères d'acceptation, et un lot n'est fini que lorsque ses recettes y sont. Les lots 1 à 3 sont rattrapés.
+
+**Pourquoi.** (a) est exactement le dossier reconstitué de mémoire que `docs/README.md` décrit comme l'échec type du titre : quatre mois après, les critères se relisent, les comportements ne se rappellent plus.
+
+**Conséquences.** La définition d'un lot fini gagne une condition, dans `plan-livraison.md`, `CLAUDE.md` et le gabarit de pull request. **Ce n'est qu'un rappel** : rien ne tombe en panne si la case reste vide. Le mécanisme — une user story livrée sans recette, relevée par `npm run coherence` — demande que le cahier existe et cite ses `US-xx` ; il s'écrira avec la première recette.
+
+---
+
+## 2026-11-11 — L'assistant est assumé devant le jury, et « l'humain décide » ne sort pas Probo du haut risque
+
+**Contexte.** Une séance de questions sur la soutenance a posé deux sujets que le dossier taisait. 58 des 59 premiers commits portent `Co-Authored-By: Claude`, ce qu'un `git log` montre à quiconque ouvre le dépôt. Et aucun livrable ne mentionnait le règlement européen sur l'IA, alors qu'il vise nommément l'admission dans l'enseignement.
+
+### L'assistant de code
+
+**Options.** (a) L'assumer, dans une section du dossier consacrée à la méthode. (b) N'en parler que si la question vient. (c) Le minimiser.
+
+**Décision.** (a). Le centre n'a pas de règle écrite sur l'usage de l'IA.
+
+**Pourquoi.** (b) et (c) ne résistent pas à un `git log`. (a) a un argument que le dépôt porte déjà : le hook qui retire à l'assistant le droit de commiter, le vérificateur de cohérence, et les entrées du 08/10 et du 02/11/2026 où l'assistant enfreint une règle et où un mécanisme la remplace. C'est une méthode de contrôle, et elle se montre.
+
+**Conséquences.** La contrepartie est que l'auteur explique et réécrit seul les quatre parties critiques — cloisonnement, authentification, RG-07, chaîne d'analyse. Chaque description de pull request est rédigée par l'auteur, et chaque lot a sa séance d'explication sans assistant avant la fusion ; les lots 1 et 3 sont rattrapés.
+
+> **Renvoi du 14/12/2026.** La description de pull request n'est plus rédigée par l'auteur : l'assistant la rédige, l'auteur la relit et reprend ce qu'il ne saurait pas expliquer. Voir l'entrée du jour. La séance d'explication sans assistant avant la fusion est inchangée.
+
+### Le règlement européen sur l'IA
+
+**Ce qui a été vérifié**, sur un miroir du texte consolidé et non sur EUR-Lex. L'annexe III, point 3 a), vise les systèmes destinés à déterminer l'admission dans un établissement d'enseignement. L'article 6(3) écarte le haut risque pour une tâche préparatoire ou procédurale étroite, **sauf profilage**, qui le maintient toujours.
+
+**Décision.** Le dossier présente Probo comme **très probablement à haut risque**. La thèse « l'humain décide » est rattachée à ce qu'elle sert réellement — l'article 22 du RGPD et le contrôle humain —, et non présentée comme une sortie du haut risque.
+
+**Pourquoi.** La première intuition de la séance était qu'un classement qui ne décide rien échappait au régime. Le texte dit autrement dès qu'il y a profilage, et noter un CV au regard d'un profil recherché y ressemble fort. Défendre l'inverse devant un jury, c'est perdre sur une lecture qu'il peut faire en séance.
+
+**Conséquences.** [`soutenance/preparation.md`](soutenance/preparation.md) porte l'état des vérifications, la démonstration et le fil de la présentation. `securite/rgpd.md` développera l'analyse. La date d'application aux systèmes de l'annexe III — 2 décembre 2027 selon le texte consolidé lu — est à confirmer sur EUR-Lex avant d'être citée.
+
+---
+
+## 2026-11-11 — Le dépôt affirmait que les données ne quittaient jamais l'UE
+
+**Contexte.** Le README et le plan de sécurisation disaient que les données candidats ne quittaient jamais l'Union européenne, et que le choix de Mistral écartait le Cloud Act. Personne ne l'avait vérifié. La lecture des pages de Mistral, le 11/11/2026, donne trois faits.
+
+- **L'hébergement** est dans l'Union par défaut, mais l'API tourne en partie chez Microsoft en **Norvège**, qui est dans l'EEE et non dans l'UE.
+- **Le Cloud Act** : les hébergeurs de l'inférence — Microsoft, Google, CoreWeave — sont américains. Des données qu'ils hébergent en Europe y restent exposées.
+- **L'entraînement et la rétention** : un compte payant peut refuser l'entraînement par un réglage de confidentialité, sans que la valeur par défaut soit publiée. La rétention nulle existe pour les appels sans état, dont la complétion de texte, seul appel que Probo fait, sur demande justifiée, réservée aux comptes payants et accordée à la discrétion de Mistral. Aucune durée de rétention n'est publiée hors de ce régime.
+
+**Décision.** Corriger les deux affirmations fausses, dans le README et le plan de sécurisation, sans attendre : le dépôt ne revendique pas ce qui n'existe pas. Ne **pas** retoucher la contrainte de souveraineté du cahier des charges, qui est du cadrage et revient à l'auteur : elle est enregistrée sous `Q-09`, avec ses trois voies.
+
+**Conséquences.**
+
+- Le compte Mistral refuse l'entraînement **et** demande la rétention nulle avant l'envoi du premier document réel — le motif à donner est le traitement de candidatures, des données personnelles de tiers.
+- Le diagramme de déploiement dit « inférence dans l'EEE » au lieu d'« hébergée en UE ».
+- Le cahier des charges reste en l'état jusqu'à `Q-09`, et le registre dit pourquoi.
+
+> **Renvoi du 11/11/2026.** `Q-09` est tranchée le jour même, dans l'entrée suivante : le cahier des charges est reformulé.
+
+---
+
+## 2026-11-11 — La souveraineté se mesure à l'EEE, et le Cloud Act se documente au lieu de s'exclure
+
+**Contexte.** `Q-09` : la contrainte de souveraineté du cahier des charges excluait « les fournisseurs de modèles soumis au Cloud Act », et la liste des sous-traitants de Mistral montre une inférence en partie chez Microsoft, Google et CoreWeave.
+
+**Options.** (a) Reformuler la contrainte à ce que le choix tient réellement. (b) Servir un modèle Mistral à poids ouverts chez un hébergeur européen non soumis au Cloud Act, l'offre d'API génératives de Scaleway en premier lieu. (c) Auto-héberger un modèle.
+
+**Décision.** (a). Les données candidats restent dans l'EEE ; elles ne sont confiées qu'à des fournisseurs européens soumis au RGPD ; le compte du fournisseur refuse l'entraînement et demande la rétention nulle. L'exposition au Cloud Act est **réduite et documentée**, pas exclue.
+
+**Pourquoi.** (c) demande un serveur à GPU que ni le calendrier ni le budget ne prévoient. (b) tenait la contrainte d'origine, mais au prix d'une vérification des modèles réellement servis, d'un niveau 2 peut-être servi par un modèle plus petit, et d'un second fournisseur à évaluer — à dix-sept semaines du gel, avec les deux lots les plus lourds devant soi. (a) ne change rien au code et transforme une affirmation fausse en position défendable : un jury qui ouvre la page des sous-traitants trouve ce que le dossier dit déjà.
+
+**Ce que la reformulation coûte.** L'argument « le Cloud Act est écarté » disparaît du dossier. Il ne tenait pas : le perdre maintenant coûte moins que le voir réfuté en soutenance.
+
+**Conséquences.**
+
+- Le cahier des charges porte la contrainte reformulée, avec un renvoi daté qui cite l'ancienne.
+- Le README et le plan de sécurisation renvoient à cette décision au lieu de la question ouverte.
+- (b) reste la voie de sortie si un établissement client exigeait un jour l'exclusion du Cloud Act.
+
+---
+
+## 2026-12-14 — Aucun identifiant du dossier ne s'affiche à l'utilisateur
+
+**Contexte.** Les maquettes `ImportTermine` et `ImportRefuse` affichaient une colonne « Règle » et une case « Règle RG-07 ». Les écrans du lot 3 les ont recopiées. Relus par l'auteur, ils parlent à une chargée d'admission dans la langue du jury : elle n'a jamais lu les règles de gestion, et « RG-07 » ne lui dit rien. L'auteur pensait la question déjà réglée : elle ne l'était nulle part. Les écrans du lot 2 n'affichaient aucun identifiant, mais aucune règle écrite ne l'exigeait. Leurs maquettes ne les citaient qu'en commentaire, et c'était une habitude.
+
+**Options.** (a) Garder l'identifiant à l'écran, au nom de la traçabilité. (b) Le traduire en une phrase (« règle de sécurité des archives »). (c) Le retirer : le motif du refus dit déjà ce qui s'est passé.
+
+**Décision.** (c). Les identifiants `RG-xx`, `US-xx`, `M-xx` et les autres sont des clés entre le dossier et le code. Ils vivent dans les noms de tests, les commentaires et les documents, jamais dans ce que l'utilisateur lit.
+
+**Pourquoi.** (a) sert le jury et pas l'utilisateur, alors que le jury lit la traçabilité dans les tests et le dossier, où elle est déjà. (b) ajoute une phrase qui n'apprend rien que le motif de refus n'ait déjà dit.
+
+**Conséquences.**
+
+- La colonne et la case sont retirées des deux écrans du lot 3 et des deux maquettes.
+- `npm run coherence` refuse désormais un identifiant du dossier affiché dans un gabarit du front, hors commentaire, ou dans une valeur de traduction. Le contrôle a échoué sur les deux occurrences du lot 3 avant leur retrait.
+
+---
+
+## 2026-12-14 — L'assistant rédige la description de pull request, l'auteur la reprend
+
+**Contexte.** L'entrée du 11/11/2026 faisait rédiger chaque description de pull request par l'auteur, en contrepartie de l'assistant assumé. Le même jour que la règle « l'assistant écrit, l'auteur comprend » (`CLAUDE.md`, « Garder l'auteur maître de ce qui est écrit »), l'auteur a demandé à l'assistant de rédiger celle du lot 3 : il veut passer son temps à comprendre, pas à écrire.
+
+**Options.** (a) Maintenir la règle : l'auteur écrit. (b) L'assistant rédige un brouillon ; l'auteur le relit, reprend ce qu'il ne saurait pas expliquer, et ouvre la pull request lui-même. (c) L'assistant rédige, et la description part telle quelle.
+
+**Décision.** (b).
+
+**Pourquoi.** Ce que le jury vérifie, ce n'est pas qui a tapé la description, c'est que l'auteur sait défendre ce qu'elle affirme. Cette preuve-là est la séance d'explication sans assistant, qui ne change pas. (a) dépense du temps d'écriture sur un texte qui n'est pas évalué comme tel. (c) produirait exactement ce que la règle du jour refuse : un texte publié que l'auteur n'a pas lu.
+
+**Conséquences.**
+
+- `docs/soutenance/preparation.md` décrit la méthode telle qu'elle est désormais, et l'entrée du 11/11 porte un renvoi daté.
+- Le brouillon s'écrit dans `.commits/`, comme les messages de commit, pour être relu avant publication.
+- Ce qui tient la règle : le hook refuse à l'assistant l'ouverture d'une pull request. C'est l'auteur qui la publie, donc l'auteur qui décide qu'elle est prête. Rien, en revanche, ne vérifie qu'il l'a comprise : c'est le rôle de la séance d'explication.

@@ -20,7 +20,13 @@ credentials/
 *-service-account*.json
 
 # Stockage local des documents candidats (données personnelles)
-storage/
+/storage/
+
+# Documents réels du jeu d'essai, et la correspondance pseudonyme ↔ nom : des
+# données personnelles, dans un dépôt public. Seuls les synthétiques et les
+# annotations pseudonymisées sont versionnés. coherence.test.ts échoue si ce
+# chemin cesse d'être ignoré, ou si un fichier y est suivi malgré tout.
+/tests/jeu-essai/reels/
 
 # Canvas de maquettes assemblé : 2 Mo d'éditeur embarqué, régénéré depuis
 # docs/maquettage/artboards/
@@ -56,3 +62,7 @@ Thumbs.db
 # l'auteur ; le message l'attend ici, à un chemin stable dans le dépôt, et non
 # dans un dossier temporaire propre à une session qui aura disparu demain.
 .commits/
+
+# Archives fabriquées pour les recettes du lot 3 : régénérées par
+# scripts/archives-recette.ts, jamais committées
+/recette-archives/

@@ -20,6 +20,7 @@
     "test:hook": "bash .claude/hooks/verifie-refus-publication.sh",
     "coherence": "tsc --noEmit && vitest run --config vitest.coherence.ts",
     "recette": "bash scripts/recette.sh",
+    "recette:archives": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning scripts/archives-recette.ts",
     "lint": "npm run lint --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
