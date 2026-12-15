@@ -115,6 +115,8 @@ Le découpage en lots, leur ordre et les dépendances qui l'imposent : [`docs/an
 
 **`main` reste toujours déployable.** Pas de `develop`, pas de GitFlow, pas de branche par commit.
 
+**Le dépôt local n'est pas l'état du projet.** L'auteur travaille sur plusieurs machines, et un clone peut avoir des semaines de retard sur `origin`. Avant de faire l'état d'un lot, de trancher un `Q-xx` ou d'écrire du code : `git fetch origin`, puis `git rev-list --left-right --count HEAD...@{u}`. Si `origin` est en avance, on tire d'abord. Le 14/12/2026, une séance entière a retranché Q-04, Q-05 et Q-08 et réécrit RG-07, la file et le flux d'avancement, avec d'autres choix, parce que quatre commits du 11/11 n'avaient jamais été tirés sur cette machine.
+
 Un lot n'est fini que lorsque les critères d'acceptation passent, que ses règles de gestion sont testées sous leur identifiant `RG-xx`, que la CI est verte, que les livrables de conception qu'il périme sont à jour dans la même séance, que le cahier de recettes porte les recettes de ses user stories, et que **les issues de ses user stories sont fermées**.
 
 **Les issues se ferment par la PR, jamais à la main.** Le corps de la PR porte une ligne `Closes #n` par US livrée — c'est le gabarit [`.github/pull_request_template.md`](.github/pull_request_template.md) qui le rappelle. Sans cette ligne, l'issue survit à la fusion et l'onglet Issues affirme que rien n'a été livré : vingt-quatre ouvertes et zéro fermée, le 05/11/2026, alors que le lot 1 était en production depuis trois semaines.
